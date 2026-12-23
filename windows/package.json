@@ -1,6 +1,6 @@
 {
   "name": "cnc-book-desktop",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "CNC-BOOK V2.0 BETA desktop application",
   "main": "main.cjs",
   "private": true,
@@ -17,7 +17,7 @@
     "productName": "CNC-BOOK",
     "asar": true,
     "directories": { "output": "dist" },
-    "files": ["main.cjs", "site/**/*", "package.json"],
+    "files": ["main.cjs", "updater.cjs", "site/**/*", "package.json"],
     "win": { "icon": "icon.ico", "target": [{ "target": "nsis", "arch": ["ia32", "x64"] }] },
     "nsis": {
       "oneClick": false,
