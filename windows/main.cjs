@@ -22,16 +22,27 @@ function readMarker() {
   }
 }
 
+// Обновление считается установленным, только если на месте все файлы сайта.
+function updateReady() {
+  return updater.isUpdateComplete(updatedSiteDir());
+}
+
 function readInstalledVersion() {
+  if (!updateReady()) return app.getVersion();
   const marker = readMarker();
-  if (marker && marker.version && fs.existsSync(path.join(updatedSiteDir(), 'index.html'))) return marker.version;
-  return app.getVersion();
+  return marker && marker.version ? marker.version : app.getVersion();
 }
 
 function currentSiteDir() {
+  return updateReady() ? updatedSiteDir() : path.join(__dirname, 'site');
+}
+
+// Неполное обновление (например, после сбоя) удаляем: приложение вернётся к встроенной версии.
+function cleanBrokenUpdate() {
   const dir = updatedSiteDir();
-  const ready = fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(markerFile());
-  return ready ? dir : path.join(__dirname, 'site');
+  if (fs.existsSync(dir) && !updateReady()) {
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* занято — просто игнорируем */ }
+  }
 }
 
 function windowAlive() {
@@ -196,6 +207,7 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
+    cleanBrokenUpdate();
     createWindow();
     buildMenu();
     setTimeout(() => {

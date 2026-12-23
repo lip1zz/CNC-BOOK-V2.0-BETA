@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
     private static final String KEY_VERSION = "site_version";
     private static final int MAX_FILE_SIZE = 5 * 1024 * 1024;
     private static final String[] SITE_FILES = {
-        "index.html", "app.js", "data.js", "styles.css", "manifest.json", "sw.js",
+        "index.html", "app.js", "data.js", "calc.js", "styles.css", "manifest.json", "sw.js",
         "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-512-maskable.png"
     };
 
@@ -101,9 +101,11 @@ public class MainActivity extends Activity {
     private boolean isVersionReady(String version) {
         if (version == null || version.length() == 0) return false;
         File dir = versionDir(version);
-        return new File(dir, ".complete").isFile()
-                && new File(dir, "index.html").isFile()
-                && new File(dir, "app.js").isFile();
+        if (!new File(dir, ".complete").isFile()) return false;
+        for (String name : SITE_FILES) {
+            if (!new File(dir, name).isFile()) return false;
+        }
+        return true;
     }
 
     private String activeVersion() {

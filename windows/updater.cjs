@@ -6,7 +6,7 @@ const http = require('http');
 const https = require('https');
 
 const SITE_FILES = [
-  'index.html', 'app.js', 'data.js', 'styles.css', 'manifest.json',
+  'index.html', 'app.js', 'data.js', 'calc.js', 'styles.css', 'manifest.json',
   'icon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'
 ];
 
@@ -100,8 +100,7 @@ async function fetchManifest(baseUrl) {
   return data;
 }
 
-async function downloadSite(baseUrl, destDir, files = SITE_FILES) {
-  const base = String(baseUrl).replace(/\/?$/, '/');
+async function downloadSite(baseUrl, destDir, files = SITE_FILES) {  const base = String(baseUrl).replace(/\/?$/, '/');
   const ts = Date.now(); // один момент времени на все файлы, чтобы не смешать версии
   fs.mkdirSync(destDir, { recursive: true });
   const saved = [];
@@ -122,4 +121,14 @@ async function downloadSite(baseUrl, destDir, files = SITE_FILES) {
   return saved;
 }
 
-module.exports = { SITE_FILES, fetchBuffer, fetchManifest, downloadSite, compareVersions, parseVersion };
+// Обновление считается установленным, только если на месте все файлы сайта.
+function isUpdateComplete(dir) {
+  try {
+    if (!fs.existsSync(path.join(dir, '.complete'))) return false;
+    return SITE_FILES.every((name) => fs.existsSync(path.join(dir, name)));
+  } catch (e) {
+    return false;
+  }
+}
+
+module.exports = { SITE_FILES, fetchBuffer, fetchManifest, downloadSite, compareVersions, parseVersion, isUpdateComplete };
