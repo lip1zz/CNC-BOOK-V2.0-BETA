@@ -118,7 +118,9 @@
           <button type="button" class="seg" data-cycle-group="Резьба" aria-pressed="false">Резьба</button>
         </div>
       </div>
-      <div id="cards" class="cards" data-cols="1"></div>
+      <div id="cards" class="cards" data-cols="1">
+        <p class="empty">Загрузка справочника… Если это сообщение не исчезает, не загрузились файлы <code>app.js</code> и <code>data.js</code> — проверь, что они лежат рядом с <code>index.html</code>.</p>
+      </div>
     </section>
 
     <!-- Параметры -->
@@ -218,6 +220,6 @@
     <p style="max-width: 720px; margin: 16px auto; padding: 0 16px;">Для работы справочника нужен включённый JavaScript.</p>
   </noscript>
 
-  <script type="module" src="src/app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
