@@ -1,363 +1,678 @@
+// CNC-BOOK — логика приложения
 import { D, params, programExamples, turningData, errorsDB, controllersDB } from './data.js';
 
-// === Тема ===
-const themeButton = document.getElementById('themeBtn');
-function applyTheme(theme) {
-  const selected = theme === 'light' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = selected;
-  document.documentElement.style.colorScheme = selected;
-  themeButton.textContent = selected === 'dark' ? 'Светлая тема' : 'Тёмная тема';
-  themeButton.setAttribute('aria-label', selected === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
-  try { localStorage.setItem('cnc-book-theme', selected); } catch (e) {}
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, digits = 0) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+
+// ===== Тема =====
+const themeBtn = $('#themeBtn');
+const THEME_KEY = 'cnc-book-theme';
+const mqLight = window.matchMedia('(prefers-color-scheme: light)');
+
+function readStoredTheme() {
+  try { return localStorage.getItem(THEME_KEY); } catch { return null; }
 }
-let savedTheme = 'dark';
-try { savedTheme = localStorage.getItem('cnc-book-theme') || 'dark'; } catch (e) {}
-applyTheme(savedTheme);
-themeButton.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
-// === Состояние ===
-let cycleGroup = 'all';
+function applyTheme(theme) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  document.documentElement.style.colorScheme = t;
+  themeBtn.textContent = t === 'dark' ? 'Светлая тема' : 'Тёмная тема';
+  themeBtn.setAttribute('aria-label', t === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
+}
+
+applyTheme(readStoredTheme() || (mqLight.matches ? 'light' : 'dark'));
+
+themeBtn.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* приватный режим */ }
+});
+
+function onSchemeChange(e) {
+  if (!readStoredTheme()) applyTheme(e.matches ? 'light' : 'dark');
+}
+if (mqLight.addEventListener) mqLight.addEventListener('change', onSchemeChange);
+else if (mqLight.addListener) mqLight.addListener(onSchemeChange);
+
+// ===== Состояние и элементы =====
 let kind = 'all';
+let cycleGroup = 'all';
 let currentSection = 'codes';
-const cards = document.getElementById('cards');
-const search = document.getElementById('search');
-const machine = document.getElementById('machine');
-const control = document.getElementById('control');
+const openCards = new Set();
+const KNOWN_CONTROLS = ['Fanuc', 'Siemens', 'Haas', 'Syntec', 'Mitsubishi', 'Heidenhain'];
+const SECTIONS = ['codes', 'params', 'examples', 'turning', 'calculators', 'errors', 'controllers', 'notes'];
+const PLACEHOLDERS = {
+  codes: 'Поиск: G71, M08, CYCLE81…',
+  params: 'Поиск по адресу или назначению…',
+  examples: 'Поиск по примерам УП…',
+  turning: 'Поиск по токарной обработке…',
+  errors: 'Поиск по коду, причине или симптому…',
+  controllers: 'Поиск по стойке…',
+  notes: 'Поиск по правилам…'
+};
 
-function matchesMachine(x) { return machine.value === 'all' || x.type === 'Все' || x.type.split(', ').includes(machine.value); }
-function matchesControl(x) { return control.value === 'all' || x.controls === 'Все' || x.controls.includes(control.value) || x.controls.includes('совместимые') || x.controls.includes('Зависит'); }
+const cards = $('#cards');
+const search = $('#search');
+const machine = $('#machine');
+const control = $('#control');
+const countEl = $('#count');
+const listTitle = $('#listTitle');
+const cyclePanel = $('#cyclePanel');
+const codeFilters = $('#codeFilters');
+const selectsWrap = $('#selectsWrap');
+const searchWrap = $('#searchWrap');
+const paramRows = $('#paramRows');
+const examplesCards = $('#examplesCards');
+const turningCards = $('#turningCards');
+const calcContainer = $('#calcContainer');
+const errorsCards = $('#errorsCards');
+const controllersCards = $('#controllersCards');
+const notesView = $('#notesView');
+const notesEmpty = $('#notesEmpty');
+
+// ===== Вспомогательные функции =====
+function plural(n, forms) {
+  const n10 = n % 10;
+  const n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return forms[0];
+  if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return forms[1];
+  return forms[2];
+}
+
+function getColumnCount() {
+  if (window.matchMedia('(min-width: 1280px)').matches) return 3;
+  if (window.matchMedia('(min-width: 760px)').matches) return 2;
+  return 1;
+}
+
+function syncOpen(container, prefix) {
+  for (const key of Array.from(openCards)) {
+    if (key.startsWith(prefix)) openCards.delete(key);
+  }
+  $$('details.card[open]', container).forEach((d) => {
+    if (d.dataset.key) openCards.add(d.dataset.key);
+  });
+}
+
+function matchesMachine(x) {
+  const sel = machine.value;
+  if (sel === 'all') return true;
+  if (x.type === 'Все') return true;
+  return x.type.split(',').map((s) => s.trim().toLowerCase()).includes(sel.toLowerCase());
+}
+
+function matchesControl(x) {
+  const sel = control.value;
+  if (sel === 'all') return true;
+  const c = (x.controls || '').toLowerCase();
+  if (c === 'все') return true;
+  if (sel === 'Другие') return !KNOWN_CONTROLS.some((k) => c.includes(k.toLowerCase()));
+  return c.includes(sel.toLowerCase());
+}
+
 function resetCycleGroup() {
   cycleGroup = 'all';
-  document.querySelectorAll('[data-cycle-group]').forEach(z => z.classList.toggle('active', z.dataset.cycleGroup === 'all'));
+  $$('[data-cycle-group]').forEach((b) => {
+    const active = b.dataset.cycleGroup === 'all';
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
 }
 
-// === Рендеринг команд ===
+// ===== Рендеринг команд =====
+function cardMarkup(x) {
+  const isCycle = x.code.startsWith('CYCLE');
+  const key = 'code:' + x.code;
+  const meta = isCycle
+    ? `${esc(x.group)} · SINUMERIK 840D`
+    : `${esc(x.type)} · ${esc(x.controls)}`;
+  const body = isCycle
+    ? `<div class="kv"><span>Группа</span><b>${esc(x.group)}</b></div>
+       <div class="kv"><span>Назначение</span><b>${esc(x.name)}</b></div>
+       <div class="kv"><span>Вызов</span><code>${esc(x.example)}</code></div>
+       <div class="kv"><span>Параметры</span><b>${esc(x.params)}</b></div>
+       <div class="kv"><span>Стойка</span><b>${esc(x.controls)}</b></div>
+       ${x.warning ? `<p class="warn">⚠ ${esc(x.warning)}</p>` : ''}`
+    : `<div class="kv"><span>Параметры</span><b>${esc(x.params)}</b></div>
+       <div class="kv"><span>Пример</span><code>${esc(x.example)}</code></div>
+       <div class="kv"><span>Совместимость</span><b>${esc(x.controls)}</b></div>
+       ${x.warning ? `<p class="warn">⚠ ${esc(x.warning)}</p>` : ''}`;
+
+  return `<details class="card" data-key="${esc(key)}"${openCards.has(key) ? ' open' : ''}>
+    <summary>
+      <span class="code">${esc(x.code)}</span>
+      <span class="card-title">${esc(x.name)}</span>
+      <span class="card-meta">${meta}</span>
+      <span class="chev" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="card-body">${body}</div>
+  </details>`;
+}
+
 function renderCodes() {
+  syncOpen(cards, 'code:');
   const q = search.value.trim().toLowerCase();
-  const isCycleView = kind === 'CYCLE' && currentSection === 'codes';
-  document.getElementById('cyclePanel').classList.toggle('hide', !isCycleView);
-  
-  let arr = D.filter(x => {
+  const isCycleView = kind === 'CYCLE';
+  cyclePanel.classList.toggle('hide', !isCycleView);
+
+  const arr = D.filter((x) => {
     const isCycle = x.code.startsWith('CYCLE');
-    const kindMatch = kind === 'all' || (kind === 'CYCLE' ? isCycle : x.code.startsWith(kind));
+    const kindMatch = kind === 'all' || (kind === 'CYCLE' ? isCycle : x.code.startsWith(kind) && !isCycle);
     const groupMatch = !isCycle || !isCycleView || cycleGroup === 'all' || x.group === cycleGroup;
-    return kindMatch && groupMatch && matchesMachine(x) && matchesControl(x) && (!q || [x.code, x.name, x.params, x.example, x.type, x.controls, x.warning, x.group || ''].join(' ').toLowerCase().includes(q));
+    const haystack = [x.code, x.name, x.params, x.example, x.type, x.controls, x.warning, x.group || ''].join(' ').toLowerCase();
+    return kindMatch && groupMatch && matchesMachine(x) && matchesControl(x) && (!q || haystack.includes(q));
   });
 
-  document.getElementById('count').textContent = arr.length + (isCycleView ? ' циклов' : ' команд');
-  document.getElementById('listTitle').textContent = isCycleView ? 'Циклы SINUMERIK 840D' : kind === 'G' ? 'G-коды' : kind === 'M' ? 'M-коды' : 'Справочник команд';
-  
+  countEl.textContent = `${arr.length} ${plural(arr.length, isCycleView ? ['цикл', 'цикла', 'циклов'] : ['команда', 'команды', 'команд'])}`;
+  listTitle.textContent = isCycleView
+    ? 'Циклы SINUMERIK 840D'
+    : kind === 'G' ? 'G-коды' : kind === 'M' ? 'M-коды' : 'Справочник команд';
+
   if (!arr.length) {
-    cards.innerHTML = '<div class="empty">Ничего не найдено. Попробуй изменить запрос или фильтры.</div>';
+    cards.dataset.cols = '1';
+    cards.innerHTML = '<p class="empty">Ничего не найдено. Измени запрос или сбрось фильтры.</p>';
     return;
   }
 
-  const cardMarkup = arr.map(x => {
-    const isCycle = x.code.startsWith('CYCLE');
-    const details = isCycle
-      ? `<div class="cycle-label">${x.group}</div><div class="kv"><span class="k">Назначение</span><span class="v">${x.name}</span></div><div class="kv"><span class="k">Вызов</span><span class="v"><div class="cycle-call">${x.example}</div></span></div><div class="kv"><span class="k">Параметры</span><span class="v">${x.params}</span></div><div class="kv"><span class="k">Стойка</span><span class="v">SINUMERIK 840D</span></div><div class="warn">⚠ ${x.warning}</div>`
-      : `<div class="kv"><span class="k">Параметры</span><span class="v">${x.params}</span></div><div class="kv"><span class="k">Пример</span><span class="v"><div class="example">${x.example}</div></span></div><div class="kv"><span class="k">Совместимость</span><span class="v">${x.controls}</span></div><div class="warn">⚠ ${x.warning}</div>`;
-    return `<details class="item"><summary><span class="code${isCycle ? ' cycle-code' : ''}">${x.code}</span><span><span class="itemtitle">${x.name}</span><span class="sub">${isCycle ? x.group + ' · SINUMERIK 840D' : x.type + ' · ' + x.controls}</span></span><span class="chev">⌄</span></summary><div class="detail">${details}</div></details>`;
+  const markup = arr.map(cardMarkup);
+  const cols = getColumnCount();
+  const perCol = Math.ceil(markup.length / cols);
+  const columns = [];
+  for (let i = 0; i < cols; i += 1) columns.push(markup.slice(i * perCol, (i + 1) * perCol));
+
+  cards.dataset.cols = String(cols);
+  cards.innerHTML = columns.map((items) => `<div class="cards-col">${items.join('')}</div>`).join('');
+}
+
+// ===== Параметры =====
+function renderParams() {
+  const q = search.value.trim().toLowerCase();
+  const rows = params.filter((p) => !q || p.join(' ').toLowerCase().includes(q));
+  if (!rows.length) {
+    paramRows.innerHTML = '<tr><td colspan="4" class="empty">Параметры не найдены. Измени запрос.</td></tr>';
+    return;
+  }
+  paramRows.innerHTML = rows.map((p) => `<tr>
+      <td><code>${esc(p[0])}</code></td>
+      <td>${esc(p[1])}</td>
+      <td><code>${esc(p[2])}</code></td>
+      <td>${esc(p[3])}</td>
+    </tr>`).join('');
+}
+
+// ===== Примеры УП =====
+function renderExamples() {
+  syncOpen(examplesCards, 'ex:');
+  const q = search.value.trim().toLowerCase();
+  const filtered = programExamples.filter((ex) => {
+    if (!q) return true;
+    const haystack = [ex.title, ex.control, ex.code, ex.warning, ...ex.explanation.map((e) => e.desc)].join(' ').toLowerCase();
+    return haystack.includes(q);
   });
 
-  // Независимые колонки
-  const columnCount = window.matchMedia('(min-width:1280px)').matches ? 3 : window.matchMedia('(min-width:760px)').matches ? 2 : 1;
-  const columns = Array.from({ length: columnCount }, () => []);
-  cardMarkup.forEach((html, index) => columns[index % columnCount].push(html));
-  cards.innerHTML = columns.map(items => `<div class="column-wrap">${items.join('')}</div>`).join('');
-}
+  if (!filtered.length) {
+    examplesCards.innerHTML = '<p class="empty">Примеры не найдены. Измени запрос.</p>';
+    return;
+  }
 
-// === Рендеринг параметров ===
-function renderParams() {
-  document.getElementById('paramRows').innerHTML = params
-    .filter(p => !search.value || p.join(' ').toLowerCase().includes(search.value.toLowerCase()))
-    .map(p => `<tr><td>${p[0]}</td><td>${p[1]}</td><td><code>${p[2]}</code></td><td>${p[3]}</td></tr>`).join('');
-}
-
-// === Рендеринг примеров УП ===
-function renderExamples() {
-  const q = search.value.trim().toLowerCase();
-  const filtered = programExamples.filter(ex => !q || ex.title.toLowerCase().includes(q) || ex.control.toLowerCase().includes(q));
-  const container = document.getElementById('examplesCards');
-  
-  if (!filtered.length) { container.innerHTML = '<div class="empty">Примеры не найдены.</div>'; return; }
-
-  container.innerHTML = filtered.map((ex, idx) => {
-    const codeId = `prog-${idx}`;
-    const lines = ex.code.split('\n').map((line, i) => `<div class="code-line"><span class="line-num">${i + 1}</span><span>${line}</span></div>`).join('');
-    const expl = ex.explanation.map(e => `<li class="explanation-item"><code>${e.line}</code> — ${e.desc}</li>`).join('');
-    
-    return `<div class="item">
-      <div class="detail">
-        <div style="display:flex;justify-content:space-between;align-items:start;gap:10px;">
-          <h3 style="margin:0;font-size:15px;color:var(--accent)">${ex.title}</h3>
-          <span class="pill" style="font-size:10px">${ex.control}</span>
+  examplesCards.innerHTML = filtered.map((ex) => {
+    const key = 'ex:' + ex.title;
+    const idx = programExamples.indexOf(ex);
+    const lines = ex.code.split('\n').map((line) => `<span class="ln">${esc(line)}</span>`).join('');
+    const expl = ex.explanation.map((e) => `<li><code>${esc(e.line)}</code> — ${esc(e.desc)}</li>`).join('');
+    return `<details class="card ex-card" data-key="${esc(key)}"${openCards.has(key) ? ' open' : ''}>
+      <summary>
+        <span class="card-title">${esc(ex.title)}</span>
+        <span class="card-meta">${esc(ex.control)}</span>
+        <span class="chev" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="card-body">
+        <div class="ex-toolbar">
+          <button type="button" class="btn small primary" data-copy="${idx}">Копировать код</button>
         </div>
-        <div class="code-block-wrapper">
-          <button class="copy-btn" onclick="copyCode('${codeId}')">Копировать</button>
-          <pre class="code-block" id="${codeId}">${lines}</pre>
-        </div>
-        <ul class="explanation-list">${expl}</ul>
-        <div class="warn">⚠ ${ex.warning}</div>
+        <pre class="code-block" aria-label="Текст управляющей программы">${lines}</pre>
+        <h4>Построчное пояснение</h4>
+        <ul class="expl">${expl}</ul>
+        ${ex.warning ? `<p class="warn">⚠ ${esc(ex.warning)}</p>` : ''}
       </div>
-    </div>`;
+    </details>`;
   }).join('');
 }
 
-window.copyCode = function(id) {
-  const text = document.getElementById(id).innerText;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.querySelector(`button[onclick="copyCode('${id}')"]`);
-    const orig = btn.textContent;
-    btn.textContent = 'Скопировано!';
-    setTimeout(() => btn.textContent = orig, 1500);
-  });
-};
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* переходим к запасному способу */ }
 
-// === Рендеринг токарной обработки ===
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+examplesCards.addEventListener('click', async (event) => {
+  const btn = event.target.closest('[data-copy]');
+  if (!btn) return;
+  const ex = programExamples[Number(btn.dataset.copy)];
+  if (!ex) return;
+
+  const ok = await copyText(ex.code);
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.textContent = ok ? 'Скопировано!' : 'Не удалось скопировать';
+  clearTimeout(btn._timer);
+  btn._timer = setTimeout(() => { btn.textContent = btn.dataset.label; }, 1600);
+});
+
+// ===== Токарная обработка =====
 function renderTurning() {
-  const container = document.getElementById('turningCards');
-  container.innerHTML = turningData.map(t => `
-    <div class="item">
-      <div class="detail">
-        <h3 style="margin:0 0 8px;font-size:15px;color:var(--accent)">${t.title}</h3>
-        ${t.control ? `<span class="pill" style="font-size:10px;margin-bottom:8px;display:inline-block">${t.control}</span>` : ''}
-        <div style="font-size:13px;line-height:1.5">${t.content}</div>
-        ${t.warning ? `<div class="warn" style="margin-top:10px">⚠ ${t.warning}</div>` : ''}
-      </div>
-    </div>
-  `).join('');
+  const q = search.value.trim().toLowerCase();
+  const list = turningData.filter((t) => {
+    if (!q) return true;
+    const plain = String(t.content).replace(/<[^>]+>/g, ' ');
+    return [t.title, t.control || '', plain, t.warning || ''].join(' ').toLowerCase().includes(q);
+  });
+
+  if (!list.length) {
+    turningCards.innerHTML = '<p class="empty">Ничего не найдено. Измени запрос.</p>';
+    return;
+  }
+
+  turningCards.innerHTML = list.map((t) => `<article class="info-card">
+      <h3>${esc(t.title)}</h3>
+      ${t.control ? `<p class="badge-row"><span class="badge">${esc(t.control)}</span></p>` : ''}
+      ${t.content}
+      ${t.warning ? `<p class="warn">⚠ ${esc(t.warning)}</p>` : ''}
+    </article>`).join('');
 }
 
-// === Рендеринг калькуляторов ===
+// ===== Калькуляторы =====
+const CALCS = [
+  {
+    id: 'rpm',
+    title: 'Обороты шпинделя (n)',
+    formula: 'n = (1000 × Vc) / (π × D)',
+    fields: [
+      { id: 'vc', label: 'Скорость резания (Vc), м/мин', placeholder: '180' },
+      { id: 'd', label: 'Диаметр (D), мм', placeholder: '50' }
+    ],
+    validate: (v) => (v.vc > 0 && v.d > 0 ? true : 'Скорость резания и диаметр должны быть больше нуля.'),
+    compute: (v) => Math.round((1000 * v.vc) / (Math.PI * v.d)),
+    format: (n) => `${fmt(n)} об/мин`
+  },
+  {
+    id: 'vc',
+    title: 'Скорость резания (Vc)',
+    formula: 'Vc = (π × D × n) / 1000',
+    fields: [
+      { id: 'd', label: 'Диаметр (D), мм', placeholder: '50' },
+      { id: 'n', label: 'Обороты (n), об/мин', placeholder: '1200' }
+    ],
+    validate: (v) => (v.d > 0 && v.n > 0 ? true : 'Диаметр и обороты должны быть больше нуля.'),
+    compute: (v) => (Math.PI * v.d * v.n) / 1000,
+    format: (n) => `${fmt(n, 1)} м/мин`
+  },
+  {
+    id: 'vf',
+    title: 'Минутная подача (Vf)',
+    formula: 'Vf = fz × z × n',
+    fields: [
+      { id: 'fz', label: 'Подача на зуб (fz), мм', placeholder: '0,05' },
+      { id: 'z', label: 'Число зубьев (z)', placeholder: '4' },
+      { id: 'n', label: 'Обороты (n), об/мин', placeholder: '3000' }
+    ],
+    validate: (v) => {
+      if (!(v.fz > 0 && v.z > 0 && v.n > 0)) return 'Подача на зуб, число зубьев и обороты должны быть больше нуля.';
+      if (!Number.isInteger(v.z)) return 'Число зубьев должно быть целым числом.';
+      return true;
+    },
+    compute: (v) => v.fz * v.z * v.n,
+    format: (n) => `${fmt(n)} мм/мин`
+  },
+  {
+    id: 'ap',
+    title: 'Глубина резания (ap)',
+    formula: 'ap = (D_исх − D_кон) / 2',
+    fields: [
+      { id: 'din', label: 'Исходный диаметр, мм', placeholder: '52' },
+      { id: 'dout', label: 'Конечный диаметр, мм', placeholder: '48' }
+    ],
+    validate: (v) => {
+      if (!(v.din > 0 && v.dout >= 0)) return 'Диаметры не могут быть отрицательными, исходный — больше нуля.';
+      if (v.din <= v.dout) return 'Исходный диаметр должен быть больше конечного.';
+      return true;
+    },
+    compute: (v) => (v.din - v.dout) / 2,
+    format: (n) => `${fmt(n, 2)} мм`
+  }
+];
+
 function renderCalculators() {
-  document.getElementById('calcContainer').innerHTML = `
-    <div class="calc-card">
-      <h3>Обороты шпинделя (n)</h3>
-      <div class="calc-formula">n = (1000 × Vc) / (π × D)</div>
-      <div class="calc-row"><label>Скорость резания (Vc), м/мин</label><input type="number" id="c_vc" step="0.1" placeholder="150"></div>
-      <div class="calc-row"><label>Диаметр (D), мм</label><input type="number" id="c_d" step="0.1" placeholder="20"></div>
+  calcContainer.innerHTML = CALCS.map((c) => `<article class="calc-card" data-calc="${c.id}">
+      <h3>${esc(c.title)}</h3>
+      <p class="formula">${esc(c.formula)}</p>
+      ${c.fields.map((f) => `<label class="field">
+          <span>${esc(f.label)}</span>
+          <input type="text" inputmode="decimal" autocomplete="off" data-field="${f.id}" placeholder="${esc(f.placeholder || '0')}">
+        </label>`).join('')}
       <div class="calc-actions">
-        <button class="calc-btn" onclick="calcRPM()">Рассчитать</button>
-        <button class="calc-btn reset" onclick="resetCalc('c_vc','c_d','res_rpm')">Очистить</button>
+        <button type="button" class="btn primary" data-action="calc">Рассчитать</button>
+        <button type="button" class="btn ghost" data-action="clear">Очистить</button>
       </div>
-      <div class="calc-result" id="res_rpm">Результат: —</div>
-    </div>
-    <div class="calc-card">
-      <h3>Скорость резания (Vc)</h3>
-      <div class="calc-formula">Vc = (π × D × n) / 1000</div>
-      <div class="calc-row"><label>Диаметр (D), мм</label><input type="number" id="c_d2" step="0.1" placeholder="20"></div>
-      <div class="calc-row"><label>Обороты (n), об/мин</label><input type="number" id="c_n" step="1" placeholder="2500"></div>
-      <div class="calc-actions">
-        <button class="calc-btn" onclick="calcVc()">Рассчитать</button>
-        <button class="calc-btn reset" onclick="resetCalc('c_d2','c_n','res_vc')">Очистить</button>
-      </div>
-      <div class="calc-result" id="res_vc">Результат: —</div>
-    </div>
-    <div class="calc-card">
-      <h3>Минутная подача (Vf)</h3>
-      <div class="calc-formula">Vf = fz × z × n</div>
-      <div class="calc-row"><label>Подача на зуб (fz), мм</label><input type="number" id="c_fz" step="0.01" placeholder="0.1"></div>
-      <div class="calc-row"><label>Число зубьев (z)</label><input type="number" id="c_z" step="1" placeholder="4"></div>
-      <div class="calc-row"><label>Обороты (n), об/мин</label><input type="number" id="c_n2" step="1" placeholder="3000"></div>
-      <div class="calc-actions">
-        <button class="calc-btn" onclick="calcVf()">Рассчитать</button>
-        <button class="calc-btn reset" onclick="resetCalc('c_fz','c_z','c_n2','res_vf')">Очистить</button>
-      </div>
-      <div class="calc-result" id="res_vf">Результат: —</div>
-    </div>
-    <div class="calc-card">
-      <h3>Глубина резания (ap)</h3>
-      <div class="calc-formula">ap = (D_исх - D_кон) / 2</div>
-      <div class="calc-row"><label>Исходный диаметр, мм</label><input type="number" id="c_d_in" step="0.1" placeholder="50"></div>
-      <div class="calc-row"><label>Конечный диаметр, мм</label><input type="number" id="c_d_out" step="0.1" placeholder="46"></div>
-      <div class="calc-actions">
-        <button class="calc-btn" onclick="calcAp()">Рассчитать</button>
-        <button class="calc-btn reset" onclick="resetCalc('c_d_in','c_d_out','res_ap')">Очистить</button>
-      </div>
-      <div class="calc-result" id="res_ap">Результат: —</div>
-    </div>
-  `;
+      <p class="calc-result" data-result aria-live="polite">Результат: —</p>
+    </article>`).join('');
 }
 
-window.calcRPM = () => {
-  const vc = parseFloat(document.getElementById('c_vc').value);
-  const d = parseFloat(document.getElementById('c_d').value);
-  const res = document.getElementById('res_rpm');
-  if (!vc || !d || d <= 0) { res.textContent = 'Введите корректные значения (D > 0)'; res.className = 'calc-result error'; return; }
-  res.textContent = Math.round((1000 * vc) / (Math.PI * d)) + ' об/мин';
-  res.className = 'calc-result';
-};
-window.calcVc = () => {
-  const d = parseFloat(document.getElementById('c_d2').value);
-  const n = parseFloat(document.getElementById('c_n').value);
-  const res = document.getElementById('res_vc');
-  if (!d || !n || d <= 0) { res.textContent = 'Введите корректные значения'; res.className = 'calc-result error'; return; }
-  res.textContent = ((Math.PI * d * n) / 1000).toFixed(1) + ' м/мин';
-  res.className = 'calc-result';
-};
-window.calcVf = () => {
-  const fz = parseFloat(document.getElementById('c_fz').value);
-  const z = parseFloat(document.getElementById('c_z').value);
-  const n = parseFloat(document.getElementById('c_n2').value);
-  const res = document.getElementById('res_vf');
-  if (!fz || !z || !n) { res.textContent = 'Заполните все поля'; res.className = 'calc-result error'; return; }
-  res.textContent = (fz * z * n).toFixed(0) + ' мм/мин';
-  res.className = 'calc-result';
-};
-window.calcAp = () => {
-  const din = parseFloat(document.getElementById('c_d_in').value);
-  const dout = parseFloat(document.getElementById('c_d_out').value);
-  const res = document.getElementById('res_ap');
-  if (!din || !dout || din <= dout) { res.textContent = 'Исходный диаметр должен быть больше конечного'; res.className = 'calc-result error'; return; }
-  res.textContent = ((din - dout) / 2).toFixed(2) + ' мм';
-  res.className = 'calc-result';
-};
-window.resetCalc = (...ids) => {
-  ids.slice(0, -1).forEach(id => document.getElementById(id).value = '');
-  const resId = ids[ids.length - 1];
-  document.getElementById(resId).textContent = 'Результат: —';
-  document.getElementById(resId).className = 'calc-result';
-};
+function readCalcValues(card) {
+  const values = {};
+  let allFilled = true;
+  $$('input[data-field]', card).forEach((input) => {
+    const raw = input.value.trim().replace(/\s+/g, '').replace(',', '.');
+    const num = raw === '' ? NaN : Number(raw);
+    if (!Number.isFinite(num)) allFilled = false;
+    values[input.dataset.field] = num;
+  });
+  return { values, allFilled };
+}
 
-// === Рендеринг ошибок ===
+calcContainer.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-action]');
+  if (!btn) return;
+  const card = btn.closest('.calc-card');
+  if (!card) return;
+  const calc = CALCS.find((c) => c.id === card.dataset.calc);
+  const result = $('[data-result]', card);
+  if (!calc || !result) return;
+
+  if (btn.dataset.action === 'clear') {
+    $$('input[data-field]', card).forEach((input) => { input.value = ''; });
+    result.textContent = 'Результат: —';
+    result.classList.remove('error');
+    return;
+  }
+
+  const { values, allFilled } = readCalcValues(card);
+  if (!allFilled) {
+    result.textContent = 'Введи числа во все поля. Дробная часть — через запятую или точку.';
+    result.classList.add('error');
+    return;
+  }
+
+  const verdict = calc.validate(values);
+  if (verdict !== true) {
+    result.textContent = verdict;
+    result.classList.add('error');
+    return;
+  }
+
+  result.textContent = 'Результат: ' + calc.format(calc.compute(values));
+  result.classList.remove('error');
+});
+
+// ===== Ошибки =====
 function renderErrors() {
+  syncOpen(errorsCards, 'err:');
   const q = search.value.trim().toLowerCase();
-  const filtered = errorsDB.filter(e => !q || e.title.toLowerCase().includes(q) || e.code.toLowerCase().includes(q));
-  document.getElementById('errorsCards').innerHTML = filtered.map(e => `
-    <div class="item error-card">
-      <div class="detail">
-        <div class="code">${e.code}</div>
-        <h3 style="margin:0 0 8px;font-size:15px">${e.title}</h3>
-        <div class="kv"><span class="k">Причина</span><span class="v">${e.cause}</span></div>
-        <div class="kv"><span class="k">Симптомы</span><span class="v">${e.symptoms}</span></div>
-        <div class="kv"><span class="k">Решение</span><span class="v">${e.solution}</span></div>
-        <div class="warn">⚠ ${e.warning}</div>
+  const list = errorsDB.filter((e) => {
+    if (!q) return true;
+    return [e.code, e.title, e.cause, e.symptoms, e.solution, e.warning].join(' ').toLowerCase().includes(q);
+  });
+
+  if (!list.length) {
+    errorsCards.innerHTML = '<p class="empty">Ошибки не найдены. Измени запрос.</p>';
+    return;
+  }
+
+  errorsCards.innerHTML = list.map((e) => {
+    const key = 'err:' + e.code;
+    return `<details class="card" data-key="${esc(key)}"${openCards.has(key) ? ' open' : ''}>
+      <summary>
+        <span class="code">${esc(e.code)}</span>
+        <span class="card-title">${esc(e.title)}</span>
+        <span class="chev" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="card-body">
+        <div class="kv"><span>Причина</span><b>${esc(e.cause)}</b></div>
+        <div class="kv"><span>Симптомы</span><b>${esc(e.symptoms)}</b></div>
+        <div class="kv"><span>Решение</span><b>${esc(e.solution)}</b></div>
+        ${e.warning ? `<p class="warn">⚠ ${esc(e.warning)}</p>` : ''}
       </div>
-    </div>
-  `).join('');
+    </details>`;
+  }).join('');
 }
 
-// === Рендеринг стоек ===
+// ===== Стойки =====
 function renderControllers() {
+  syncOpen(controllersCards, 'ctrl:');
   const q = search.value.trim().toLowerCase();
-  const filtered = controllersDB.filter(c => !q || c.name.toLowerCase().includes(q));
-  document.getElementById('controllersCards').innerHTML = filtered.map(c => `
-    <div class="item controller-card">
-      <div class="detail">
-        <h3 style="margin:0 0 8px;font-size:16px">${c.name}</h3>
-        <div class="kv"><span class="k">Особенности</span><span class="v">${c.features}</span></div>
-        <div class="kv"><span class="k">Синтаксис</span><span class="v">${c.syntax}</span></div>
-        <div class="kv"><span class="k">Отличия</span><span class="v">${c.differences}</span></div>
+  const list = controllersDB.filter((c) => {
+    if (!q) return true;
+    return [c.name, c.features, c.syntax, c.differences, c.warning || ''].join(' ').toLowerCase().includes(q);
+  });
+
+  if (!list.length) {
+    controllersCards.innerHTML = '<p class="empty">Стойки не найдены. Измени запрос.</p>';
+    return;
+  }
+
+  controllersCards.innerHTML = list.map((c) => {
+    const key = 'ctrl:' + c.name;
+    return `<details class="card" data-key="${esc(key)}"${openCards.has(key) ? ' open' : ''}>
+      <summary>
+        <span class="card-title">${esc(c.name)}</span>
+        <span class="chev" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="card-body">
+        <div class="kv"><span>Особенности</span><b>${esc(c.features)}</b></div>
+        <div class="kv"><span>Синтаксис</span><code>${esc(c.syntax)}</code></div>
+        <div class="kv"><span>Отличия</span><b>${esc(c.differences)}</b></div>
+        ${c.warning ? `<p class="warn">⚠ ${esc(c.warning)}</p>` : ''}
       </div>
-    </div>
-  `).join('');
+    </details>`;
+  }).join('');
 }
 
-// === Управление вкладками ===
-function switchSection(section) {
-  currentSection = section;
-  document.querySelectorAll('.main-tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.section === section));
-  ['codes', 'params', 'examples', 'turning', 'calculators', 'errors', 'controllers', 'notes'].forEach(s => {
-    document.getElementById(s + 'View').classList.toggle('hide', s !== section);
+// ===== Важно знать =====
+function renderNotes() {
+  const q = search.value.trim().toLowerCase();
+  let visible = 0;
+  $$('[data-note]', notesView).forEach((el) => {
+    const match = !q || (el.dataset.search || '').toLowerCase().includes(q);
+    el.hidden = !match;
+    if (match) visible += 1;
   });
-  
-  if (section === 'codes') renderCodes();
-  else if (section === 'params') renderParams();
-  else if (section === 'examples') renderExamples();
-  else if (section === 'turning') renderTurning();
-  else if (section === 'calculators') renderCalculators();
-  else if (section === 'errors') renderErrors();
-  else if (section === 'controllers') renderControllers();
-  
-  document.getElementById('cyclePanel').classList.add('hide');
+  notesEmpty.classList.toggle('hide', visible > 0);
 }
 
-document.querySelectorAll('.main-tabs .tab').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (btn.dataset.section !== 'codes' && kind === 'CYCLE') resetCycleGroup();
-    switchSection(btn.dataset.section);
-  });
-});
-
-// Фильтры команд
-document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => {
-  const nextKind = b.dataset.kind;
-  if (nextKind !== 'CYCLE') resetCycleGroup();
-  kind = nextKind;
-  document.querySelectorAll('[data-kind]').forEach(z => z.classList.toggle('active', z === b));
-  if (kind === 'CYCLE') { control.value = 'all'; resetCycleGroup(); }
-  if (currentSection !== 'codes') switchSection('codes');
-  else renderCodes();
-});
-
-document.querySelectorAll('[data-cycle-group]').forEach(b => b.onclick = () => {
-  cycleGroup = b.dataset.cycleGroup;
-  document.querySelectorAll('[data-cycle-group]').forEach(z => z.classList.toggle('active', z === b));
-  renderCodes();
-});
-
-search.oninput = () => {
+// ===== Навигация и фильтры =====
+function renderActive() {
   if (currentSection === 'codes') renderCodes();
   else if (currentSection === 'params') renderParams();
+  else if (currentSection === 'examples') renderExamples();
+  else if (currentSection === 'turning') renderTurning();
   else if (currentSection === 'errors') renderErrors();
   else if (currentSection === 'controllers') renderControllers();
-  else if (currentSection === 'examples') renderExamples();
-};
-machine.onchange = () => { if (currentSection === 'codes') renderCodes(); };
-control.onchange = () => { if (currentSection === 'codes') renderCodes(); };
-
-// === PWA и установка ===
-document.getElementById('hideHelp').onclick = () => document.getElementById('iosHelp').classList.add('hide');
-let deferredPrompt;
-const desktopQuery = window.matchMedia('(min-width:760px)');
-const installHelpDismissKey = 'cnc-book-install-help-dismissed';
-
-function isInstallHelpDismissed() {
-  try { return localStorage.getItem(installHelpDismissKey) === '1'; } catch (e) { return false; }
+  else if (currentSection === 'notes') renderNotes();
 }
 
-function applyDeviceLayout() {
-  const desktop = desktopQuery.matches;
+function switchSection(section) {
+  currentSection = section;
+  $$('.main-tabs .tab').forEach((t) => {
+    const active = t.dataset.section === section;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-pressed', String(active));
+  });
+  SECTIONS.forEach((s) => {
+    const el = document.getElementById(s + 'View');
+    if (el) el.classList.toggle('hide', s !== section);
+  });
+  codeFilters.classList.toggle('hide', section !== 'codes');
+  searchWrap.classList.toggle('hide', section === 'calculators');
+  if (PLACEHOLDERS[section]) search.placeholder = PLACEHOLDERS[section];
+  renderActive();
+}
+
+$$('.main-tabs .tab').forEach((btn) => {
+  btn.addEventListener('click', () => switchSection(btn.dataset.section));
+});
+
+$$('[data-kind]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    kind = btn.dataset.kind;
+    $$('[data-kind]').forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    if (kind !== 'CYCLE') resetCycleGroup();
+    selectsWrap.classList.toggle('hide', kind === 'CYCLE');
+    if (kind === 'CYCLE') {
+      machine.value = 'all';
+      control.value = 'all';
+    }
+    if (currentSection !== 'codes') switchSection('codes');
+    else renderCodes();
+  });
+});
+
+$$('[data-cycle-group]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    cycleGroup = btn.dataset.cycleGroup;
+    $$('[data-cycle-group]').forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    renderCodes();
+  });
+});
+
+search.addEventListener('input', renderActive);
+machine.addEventListener('change', () => { if (currentSection === 'codes') renderCodes(); });
+control.addEventListener('change', () => { if (currentSection === 'codes') renderCodes(); });
+
+// ===== Раскладка и подсказка установки =====
+const mqDesktop = window.matchMedia('(min-width: 760px)');
+const mqWide = window.matchMedia('(min-width: 1280px)');
+const DISMISS_KEY = 'cnc-book-install-help-dismissed';
+const help = $('#iosHelp');
+const helpText = $('#installHelpText');
+const installBtn = $('#installBtn');
+const hideHelpBtn = $('#hideHelp');
+const hideHelpForeverBtn = $('#hideHelpForever');
+
+const ua = navigator.userAgent || '';
+const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+
+function installHelpMessage() {
+  if (isIOS) return 'Добавить на экран: в Safari нажми «Поделиться» → «На экран Домой» → «Добавить».';
+  if (isAndroid) return 'Установить: в Chrome нажми меню ⋮ → «Установить приложение» (или «Добавить на главный экран»).';
+  return 'Установка на компьютер: в Chrome или Edge открой меню браузера и выбери «Установить приложение».';
+}
+
+function isDismissed() {
+  try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch { return false; }
+}
+
+let helpDismissed = isDismissed();
+let helpClosed = false;
+
+helpText.textContent = installHelpMessage();
+
+function applyLayout() {
+  const desktop = mqDesktop.matches;
   document.documentElement.dataset.layout = desktop ? 'desktop' : 'mobile';
-  const help = document.getElementById('iosHelp');
-  const install = document.getElementById('installBtn');
-  if (desktop) {
-    install.textContent = 'Установить';
-    help.innerHTML = '<b>Установка на компьютер:</b> в Chrome или Edge открой меню браузера и выбери «Установить приложение». <button class="smallbtn" id="hideHelp">Понятно</button>';
-    help.classList.add('hide');
-  } else {
-    install.textContent = 'На экран +';
-    help.innerHTML = '<b>Добавить на экран:</b> Safari → «Поделиться» → «На экран Домой». <button class="smallbtn" id="hideHelp">Понятно</button> <button class="smallbtn" id="hideHelpForever" type="button">Больше не показывать</button>';
-    help.classList.toggle('hide', isInstallHelpDismissed());
-  }
-  document.getElementById('hideHelp').onclick = () => help.classList.add('hide');
-  const hideForever = document.getElementById('hideHelpForever');
-  if (hideForever) hideForever.onclick = () => {
-    try { localStorage.setItem(installHelpDismissKey, '1'); } catch (e) {}
-    help.classList.add('hide');
-  };
+  installBtn.textContent = desktop ? 'Установить' : 'На экран +';
+  if (desktop) help.classList.add('hide');
+  else help.classList.toggle('hide', helpDismissed || helpClosed);
 }
-applyDeviceLayout();
-if (desktopQuery.addEventListener) desktopQuery.addEventListener('change', () => { applyDeviceLayout(); if (currentSection === 'codes') renderCodes(); });
-else desktopQuery.addListener(() => { applyDeviceLayout(); if (currentSection === 'codes') renderCodes(); });
 
-const wideQuery = window.matchMedia('(min-width:1280px)');
-if (wideQuery.addEventListener) wideQuery.addEventListener('change', () => { if (currentSection === 'codes') renderCodes(); });
-else wideQuery.addListener(() => { if (currentSection === 'codes') renderCodes(); });
+hideHelpBtn.addEventListener('click', () => {
+  helpClosed = true;
+  help.classList.add('hide');
+});
 
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
-document.getElementById('installBtn').onclick = async () => {
-  if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
-  else {
-    const help = document.getElementById('iosHelp');
-    help.classList.remove('hide');
-    help.scrollIntoView({ behavior: 'smooth' });
+hideHelpForeverBtn.addEventListener('click', () => {
+  helpDismissed = true;
+  helpClosed = true;
+  try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* приватный режим */ }
+  help.classList.add('hide');
+});
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  help.classList.add('hide');
+});
+
+installBtn.addEventListener('click', async () => {
+  if (deferredPrompt) {
+    const promptEvent = deferredPrompt;
+    deferredPrompt = null;
+    try {
+      promptEvent.prompt();
+      await promptEvent.userChoice;
+    } catch { /* пользователь закрыл диалог */ }
+    return;
   }
-};
+  help.classList.remove('hide');
+  help.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
 
-// Инициализация
+function onDesktopChange() {
+  applyLayout();
+  if (currentSection === 'codes') renderCodes();
+}
+function onWideChange() {
+  if (currentSection === 'codes') renderCodes();
+}
+
+if (mqDesktop.addEventListener) mqDesktop.addEventListener('change', onDesktopChange);
+else if (mqDesktop.addListener) mqDesktop.addListener(onDesktopChange);
+
+if (mqWide.addEventListener) mqWide.addEventListener('change', onWideChange);
+else if (mqWide.addListener) mqWide.addListener(onWideChange);
+
+// ===== Service Worker =====
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service Worker не зарегистрирован:', err);
+    });
+  });
+}
+
+// ===== Инициализация =====
+renderCalculators();
+applyLayout();
 switchSection('codes');
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
