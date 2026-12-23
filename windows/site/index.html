@@ -58,6 +58,7 @@
     <button class="tab" type="button" data-section="params" aria-pressed="false">Параметры</button>
     <button class="tab" type="button" data-section="examples" aria-pressed="false">Примеры УП</button>
     <button class="tab" type="button" data-section="turning" aria-pressed="false">Токарная</button>
+    <button class="tab" type="button" data-section="tooling" aria-pressed="false">Инструмент</button>
     <button class="tab" type="button" data-section="calculators" aria-pressed="false">Калькуляторы</button>
     <button class="tab" type="button" data-section="errors" aria-pressed="false">Ошибки</button>
     <button class="tab" type="button" data-section="controllers" aria-pressed="false">Стойки</button>
@@ -154,6 +155,13 @@
       <h2 id="turningTitle">Токарная обработка</h2>
       <p class="hint">Оси, режимы, циклы точения и резьбы, коррекция вершины резца.</p>
       <div id="turningCards" class="stack"></div>
+    </section>
+
+    <!-- Режущий инструмент -->
+    <section id="toolingView" class="view hide" aria-labelledby="toolingTitle">
+      <h2 id="toolingTitle">Режущий инструмент</h2>
+      <p class="hint">Резцы и фрезы: английские названия, назначение, маркировка пластин. Схемы показывают форму инструмента и угол резания.</p>
+      <div id="toolingCards" class="stack"></div>
     </section>
 
     <!-- Калькуляторы -->

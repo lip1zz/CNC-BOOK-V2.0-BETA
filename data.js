@@ -567,3 +567,83 @@ export const controllersDB = [
     warning: 'Не переноси программу Fanuc в Heidenhain ISO без проверки каждого G-кода.'
   }
 ];
+
+// === Cutting tools: turning tools and milling cutters (English glossary) ===
+export const toolingData = [
+  {
+    group: 'Turning Tools',
+    groupRu: 'Резцы',
+    items: [
+      { name: 'Right-hand turning tool (RH)', desc: 'Feeds toward the headstock along Z. The cutting edge sits on the left side of the shank as seen by the operator. The standard tool for longitudinal turning.' },
+      { name: 'Left-hand turning tool (LH)', desc: 'Mirror image of the RH tool; feeds toward the tailstock. Used with reverse spindle rotation or in special setups.' },
+      { name: 'Neutral (straight) tool', desc: 'The cutting edge is square to the shank. Used for plunge cutting, grooving and form work rather than longitudinal feed.' },
+      { name: 'Solid HSS tool bit', desc: 'One piece of high-speed steel ground to shape. Tough, inexpensive and easy to sharpen; suits soft materials and custom profiles.' },
+      { name: 'Brazed-tip tool (carbide-tipped)', desc: 'A carbide tip brazed onto a steel shank. More heat resistant than HSS, but the tip must be reground when worn.' },
+      { name: 'Indexable insert tool', desc: 'A replaceable carbide insert clamped in a holder. Turn or replace the insert instead of grinding; the standard for CNC lathes.' },
+      { name: 'Roughing turning tool', desc: 'Strong edge and a chip breaker for heavy depth of cut and high feed. Leaves a coarse surface.' },
+      { name: 'Finishing turning tool', desc: 'Small nose radius and a sharp edge for light cuts, low feed and a good surface finish.' },
+      { name: 'Facing tool', desc: 'Fed radially along X to machine the end face of the part.' },
+      { name: 'Parting-off (cut-off) tool', desc: 'Narrow blade fed in X to cut the finished part from the bar; also used for deep grooves.' },
+      { name: 'Grooving tool (external / internal)', desc: 'Insert ground to the groove width. Plunges into the work to cut relief, undercut or snap-ring grooves.' },
+      { name: 'Threading tool', desc: 'Ground to a 60° metric or 55° Whitworth profile. Used with G32, G92 or G76 threading cycles.' },
+      { name: 'Boring bar (internal turning tool)', desc: 'Turns the inside of a hole. The bar diameter must clear the bore, and long overhangs cause chatter.' },
+      { name: 'Form tool', desc: 'Ground to the finished profile and plunged into the work, producing the shape in one pass.' },
+      { name: 'Round-nose (radius) tool', desc: 'Large nose radius for profiling and smooth finishing. Too large a radius on a slender part causes deflection.' },
+      { name: 'Wiper insert', desc: 'A flat wiper edge on the nose that improves surface finish at higher feed rates.' }
+    ]
+  },
+  {
+    group: 'Insert & Holder Markings',
+    groupRu: 'Маркировка пластин',
+    items: [
+      { name: 'ISO insert code layout (e.g. CNMG 120408)', desc: 'C = 80° rhombic shape; N = 0° clearance; M = tolerance class; G = hole with chip breaker; 12 = size code (inscribed circle 12.7 mm = 1/2 in); 04 = 4.76 mm thickness; 08 = 0.8 mm corner radius.' },
+      { name: 'Insert shape letters', desc: 'C = 80° rhombic, D = 55° rhombic, S = square, T = triangle, V = 35° rhombic, W = trigon, R = round. The shape decides edge strength versus number of usable corners.' },
+      { name: 'Clearance letters (N C P D)', desc: 'N = 0°, C = 7°, P = 11°, D = 15°. A smaller clearance gives a stronger edge; a larger one suits boring bars and profiling.' },
+      { name: 'Threading insert (16ER / 16IR)', desc: '16 = 16 mm edge length, E = external or I = internal, R = right-hand. The letters before the pitch mark the thread standard: A = metric 60°, N = UN 60°, W = Whitworth 55°; AG is a universal partial profile. Check the maker catalogue for the exact code.' },
+      { name: 'Nose (corner) radius choice', desc: 'Small radius 0.2–0.4 mm for finishing and thin parts; large radius 0.8–1.2 mm for roughing and a stronger edge, but it raises cutting forces and can cause chatter.' }
+    ]
+  },
+  {
+    group: 'Milling Cutters',
+    groupRu: 'Фрезы',
+    items: [
+      { name: 'End mill (square corner)', desc: 'Flat bottom with helical flutes; cuts on the side and the bottom. Used for slots, pockets and profiling.' },
+      { name: 'Corner radius end mill', desc: 'An end mill with a small corner radius that reduces edge chipping. Used for general contouring and die work.' },
+      { name: 'Ball nose end mill', desc: 'Hemispherical tip. Used for 3D surfaces, mold finishing and radius milling.' },
+      { name: 'Roughing end mill (hogger)', desc: 'Serrated (corn-cob) edge that breaks chips into small pieces for heavy stock removal.' },
+      { name: 'Slot drill (2-flute end mill)', desc: 'Center cutting, so it can plunge and cut a keyway or slot like a drill.' },
+      { name: 'Chamfer mill (countersink)', desc: 'Angled tip for chamfers, countersinks and deburring.' },
+      { name: 'T-slot cutter', desc: 'Cuts a T-shaped slot after a straight slot has been milled.' },
+      { name: 'Dovetail cutter', desc: 'Angled flutes that cut dovetail slots and guides.' },
+      { name: 'Woodruff keyseat cutter', desc: 'Semicircular cutter for Woodruff keyways in shafts.' },
+      { name: 'Thread mill', desc: 'Small diameter, multi-tooth cutter used with helical interpolation for internal or external threads.' },
+      { name: 'Fly cutter', desc: 'A single-point tool in a balanced arbor. Covers a wide face with a light cut; cheap but slow.' },
+      { name: 'Carbide burr (rotary file)', desc: 'Many small flutes for deburring, blending and finishing, especially on cast iron and weld seams.' },
+      { name: 'Face mill / shell mill', desc: 'Large arbor-mounted cutter with replaceable inserts for flat faces and shoulders.' },
+      { name: 'Slab mill (plain milling cutter)', desc: 'Wide cylinder with straight or helical teeth for flat surfaces on a horizontal mill.' },
+      { name: 'Side and face cutter', desc: 'Teeth on the periphery and both sides. Used for slots, shoulders and straddle milling.' },
+      { name: 'Slitting saw', desc: 'Thin saw blade for deep, narrow slots and parting off.' },
+      { name: 'Angular milling cutter', desc: 'Single or double-angle teeth for V-grooves, dovetails and chamfers.' },
+      { name: 'Convex / concave (radius) cutter', desc: 'Form cutters that produce a rounded edge or a rounded groove.' },
+      { name: 'Gear hob', desc: 'Generates gear teeth and splines by rolling the workpiece and the cutter in timed rotation.' }
+    ]
+  },
+  {
+    group: 'Tool Materials, Coatings & Terms',
+    groupRu: 'Материалы, покрытия и термины',
+    items: [
+      { name: 'HSS (high-speed steel)', desc: 'Tough, shock resistant and cheap. Good for drills, taps and custom tools at low cutting speeds.' },
+      { name: 'HSS-E (cobalt steel)', desc: 'HSS with 5–8% cobalt for better hot hardness. Used for harder materials and stainless steel.' },
+      { name: 'Solid carbide', desc: 'Tungsten carbide in a cobalt binder. Very hard and wear resistant; the standard for CNC end mills and inserts.' },
+      { name: 'Insert grades P / M / K / N / S / H', desc: 'P = steel, M = stainless, K = cast iron, N = non-ferrous, S = superalloys and titanium, H = hardened steel. The grade letter marks the recommended workpiece group.' },
+      { name: 'Cermet', desc: 'Ceramic-metal composite for very smooth finishing of steels and cast irons at high speed.' },
+      { name: 'CBN (cubic boron nitride)', desc: 'Second hardest material; for hardened steel, powder metallurgy and superalloys.' },
+      { name: 'PCD (polycrystalline diamond)', desc: 'Diamond compact for aluminum, composites, plastics and other abrasive non-ferrous materials.' },
+      { name: 'TiN / TiCN coatings', desc: 'TiN (gold) is a general-purpose coating; TiCN is harder and wears better on steel and stainless steel.' },
+      { name: 'TiAlN / AlTiN / AlCrN coatings', desc: 'Heat resistant coatings for high cutting speeds and dry machining of steel, hardened steel and superalloys.' },
+      { name: 'DLC coating', desc: 'Diamond-like carbon with low friction and no aluminum pickup; used for aluminum and non-ferrous parts.' },
+      { name: 'Climb (down) milling vs conventional (up) milling', desc: 'Climb milling cuts thick-to-thin chips with the feed, giving a better finish but requiring no backlash. Conventional milling cuts thin-to-thick chips and is safer on worn machines.' },
+      { name: 'Helix angle and flute count', desc: 'High helix (40–45°) for aluminum chip clearance; standard 30° for steel. Fewer flutes mean more chip room, more flutes mean a smoother feed and a stronger core.' }
+    ]
+  }
+];

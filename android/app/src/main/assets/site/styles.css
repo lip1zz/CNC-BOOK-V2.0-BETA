@@ -651,6 +651,50 @@ details.card[open] .chev {
   font-size: 0.74rem;
 }
 
+/* ===== Режущий инструмент (резцы и фрезы) ===== */
+.tool-group + .tool-group {
+  margin-top: 22px;
+}
+
+.tool-group-title {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tool-group-ru {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.86rem;
+}
+
+.info-card h4 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  color: var(--accent-2);
+}
+
+.tool-figure {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 2px;
+  color: var(--accent);
+}
+
+.tool-svg {
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+}
+
+.tool-svg .svg-label {
+  fill: var(--muted);
+  font: 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 /* ===== Примеры УП ===== */
 .ex-card > summary .card-title {
   flex: 1 1 200px;

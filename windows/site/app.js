@@ -1,5 +1,5 @@
 // CNC-BOOK — логика приложения
-import { D, params, programExamples, turningData, errorsDB, controllersDB } from './data.js';
+import { D, params, programExamples, turningData, toolingData, errorsDB, controllersDB } from './data.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -59,12 +59,13 @@ let cycleGroup = 'all';
 let currentSection = 'codes';
 const openCards = new Set();
 const KNOWN_CONTROLS = ['Fanuc', 'Siemens', 'Haas', 'Syntec', 'Mitsubishi', 'Heidenhain'];
-const SECTIONS = ['codes', 'params', 'examples', 'turning', 'calculators', 'errors', 'controllers', 'notes'];
+const SECTIONS = ['codes', 'params', 'examples', 'turning', 'tooling', 'calculators', 'errors', 'controllers', 'notes'];
 const PLACEHOLDERS = {
   codes: 'Поиск: G71, M08, CYCLE81…',
   params: 'Поиск по адресу или назначению…',
   examples: 'Поиск по примерам УП…',
   turning: 'Поиск по токарной обработке…',
+  tooling: 'Поиск по резцам и фрезам (EN)…',
   errors: 'Поиск по коду, причине или симптому…',
   controllers: 'Поиск по стойке…',
   notes: 'Поиск по правилам…'
@@ -83,6 +84,7 @@ const searchWrap = $('#searchWrap');
 const paramRows = $('#paramRows');
 const examplesCards = $('#examplesCards');
 const turningCards = $('#turningCards');
+const toolingCards = $('#toolingCards');
 const calcContainer = $('#calcContainer');
 const errorsCards = $('#errorsCards');
 const controllersCards = $('#controllersCards');
@@ -319,6 +321,277 @@ function renderTurning() {
     </article>`).join('');
 }
 
+// ===== Режущий инструмент (резцы и фрезы) =====
+// Схемы рисуются inline-SVG: никаких картинок из интернета.
+const svgStroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+const svgFill = 'fill="currentColor" opacity=".13"';
+const svgEdge = 'fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"';
+const svgHint = 'fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 3" opacity=".8"';
+const svgThin = 'fill="currentColor" fill-opacity="0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"';
+const svgLabel = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" class="svg-label">${t}</text>`;
+const toolSvg = (inner, label) => `<svg class="tool-svg" viewBox="0 0 120 80" role="img" aria-label="${esc(label)}" focusable="false">${inner}</svg>`;
+
+const TOOL_ICONS = {
+  // --- Резцы ---
+  'Right-hand turning tool (RH)': toolSvg(`
+    <rect x="36" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M36 30 L24 40 L36 50 Z" ${svgFill}/>
+    <path d="M36 30 L24 40 L36 50" ${svgStroke}/>
+    <path d="M24 40 L36 33" ${svgEdge}/>
+    <path d="M30 34 A 9 9 0 0 1 30 46" ${svgHint}/>
+    ${svgLabel(74, 22, '80° RH')}
+  `, 'Right-hand turning tool with an 80 degree tip angle'),
+  'Left-hand turning tool (LH)': toolSvg(`
+    <rect x="18" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M84 30 L96 40 L84 50 Z" ${svgFill}/>
+    <path d="M84 30 L96 40 L84 50" ${svgStroke}/>
+    <path d="M96 40 L84 33" ${svgEdge}/>
+    <path d="M90 34 A 9 9 0 0 0 90 46" ${svgHint}/>
+    ${svgLabel(46, 22, '80° LH')}
+  `, 'Left-hand turning tool with an 80 degree tip angle'),
+  'Neutral (straight) tool': toolSvg(`
+    <rect x="14" y="22" width="92" height="18" rx="2" ${svgStroke}/>
+    <path d="M46 40 H74 V56 H46 Z" ${svgFill}/>
+    <path d="M46 40 H74 V56 H46 Z" ${svgStroke}/>
+    <path d="M46 56 H74" ${svgEdge}/>
+    ${svgLabel(94, 34, '90°')}
+  `, 'Neutral turning tool with the cutting edge square to the shank'),
+  'Solid HSS tool bit': toolSvg(`
+    <path d="M18 52 H102 V66 H18 Z" ${svgStroke}/>
+    <path d="M19 52 L32 30 L45 52" ${svgStroke}/>
+    <path d="M32 30 V52" ${svgHint}/>
+    ${svgLabel(78, 46, '60°')}
+  `, 'Solid high-speed steel tool bit ground to a 60 degree point'),
+  'Brazed-tip tool (carbide-tipped)': toolSvg(`
+    <rect x="36" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M36 30 L16 40 L36 50 Z" fill="currentColor" opacity=".45"/>
+    <path d="M36 30 L16 40 L36 50" ${svgStroke}/>
+    <path d="M36 30 V50" ${svgThin}/>
+    ${svgLabel(74, 22, 'brazed tip')}
+  `, 'Brazed carbide tip on a steel shank'),
+  'Indexable insert tool': toolSvg(`
+    <rect x="44" y="34" width="58" height="14" rx="2" ${svgStroke}/>
+    <path d="M44 41 L30 28 L14 41 L30 54 Z" ${svgFill}/>
+    <path d="M44 41 L30 28 L14 41 L30 54 Z" ${svgStroke}/>
+    <circle cx="30" cy="41" r="2.6" fill="currentColor"/>
+    ${svgLabel(80, 24, '80° insert')}
+  `, 'Indexable rhombic insert clamped in a holder'),
+  'Roughing turning tool': toolSvg(`
+    <rect x="36" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M36 30 L16 40 L36 50 Z" ${svgFill}/>
+    <path d="M36 30 L16 40 L36 50" ${svgStroke}/>
+    <path d="M16 40 L21 36 L25 40 L30 35 L34 38 L36 34" ${svgEdge}/>
+    ${svgLabel(74, 22, 'roughing')}
+  `, 'Roughing turning tool with a chip breaker on the cutting edge'),
+  'Finishing turning tool': toolSvg(`
+    <rect x="36" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M36 30 L22 36 Q14 40 22 44 L36 50" ${svgStroke}/>
+    <path d="M14 40 H20" ${svgHint}/>
+    ${svgLabel(74, 22, 'R0.4')}
+  `, 'Finishing turning tool with a small 0.4 mm nose radius'),
+  'Facing tool': toolSvg(`
+    <rect x="18" y="12" width="22" height="56" rx="2" ${svgHint}/>
+    <rect x="52" y="32" width="52" height="16" rx="2" ${svgStroke}/>
+    <path d="M52 32 L42 40 L52 48 Z" ${svgFill}/>
+    <path d="M52 32 L42 40 L52 48" ${svgStroke}/>
+    ${svgLabel(84, 24, '95° facing')}
+  `, 'Facing tool fed radially against the end face of the part'),
+  'Parting-off (cut-off) tool': toolSvg(`
+    <rect x="18" y="10" width="24" height="60" rx="2" ${svgHint}/>
+    <rect x="54" y="35" width="50" height="10" rx="1" ${svgStroke}/>
+    <path d="M54 35 L42 40 L54 45 Z" ${svgFill}/>
+    <path d="M54 35 L42 40 L54 45" ${svgStroke}/>
+    ${svgLabel(84, 26, '3 mm blade')}
+  `, 'Narrow parting-off blade cutting the part from the bar'),
+  'Grooving tool (external / internal)': toolSvg(`
+    <rect x="18" y="10" width="24" height="60" rx="2" ${svgHint}/>
+    <rect x="58" y="26" width="46" height="28" rx="2" ${svgStroke}/>
+    <rect x="48" y="33" width="10" height="14" rx="1" ${svgFill}/>
+    <rect x="48" y="33" width="10" height="14" rx="1" ${svgStroke}/>
+    ${svgLabel(82, 20, 'grooving insert')}
+  `, 'Grooving tool with an insert ground to the groove width'),
+  'Threading tool': toolSvg(`
+    <rect x="36" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M36 28 L18 38 L18 42 L36 52" ${svgStroke}/>
+    <path d="M18 38 L24 40 L18 42" ${svgThin}/>
+    ${svgLabel(76, 22, '60° thread')}
+  `, 'Threading tool with a 60 degree metric thread profile'),
+  'Boring bar (internal turning tool)': toolSvg(`
+    <circle cx="50" cy="40" r="24" ${svgHint}/>
+    <rect x="38" y="36" width="70" height="8" rx="2" ${svgStroke}/>
+    <path d="M38 36 L26 40 L38 44 Z" ${svgFill}/>
+    <path d="M38 36 L26 40 L38 44" ${svgStroke}/>
+    ${svgLabel(88, 28, 'boring bar')}
+  `, 'Boring bar turning the inside of a bore'),
+  'Form tool': toolSvg(`
+    <rect x="40" y="30" width="62" height="20" rx="2" ${svgStroke}/>
+    <path d="M40 30 V34 H28 V38 H20 V46 H28 V50 H40 Z" ${svgFill}/>
+    <path d="M40 30 V34 H28 V38 H20 V46 H28 V50 H40" ${svgStroke}/>
+    ${svgLabel(78, 22, 'profile')}
+  `, 'Form tool ground to the finished profile'),
+  'Round-nose (radius) tool': toolSvg(`
+    <rect x="40" y="30" width="62" height="20" rx="2" ${svgStroke}/>
+    <path d="M40 30 A12 12 0 0 0 40 50" ${svgStroke}/>
+    <path d="M28 40 H40" ${svgHint}/>
+    ${svgLabel(80, 22, 'R nose')}
+  `, 'Round-nose turning tool with a large radius'),
+  'Wiper insert': toolSvg(`
+    <rect x="36" y="30" width="66" height="20" rx="2" ${svgStroke}/>
+    <path d="M36 30 L22 34 L22 46 L36 50" ${svgStroke}/>
+    <path d="M22 34 V46" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+    ${svgLabel(76, 22, 'wiper')}
+  `, 'Wiper insert with a flat edge that improves surface finish'),
+
+  // --- Фрезы ---
+  'End mill (square corner)': toolSvg(`
+    <rect x="52" y="6" width="16" height="20" rx="2" ${svgStroke}/>
+    <rect x="46" y="26" width="28" height="36" rx="2" ${svgStroke}/>
+    <path d="M46 32 L74 44 M46 44 L74 56" ${svgThin}/>
+    <path d="M46 62 H74" ${svgEdge}/>
+    ${svgLabel(96, 46, 'Z4')}
+  `, 'Square corner end mill with helical flutes and a flat bottom'),
+  'Corner radius end mill': toolSvg(`
+    <rect x="52" y="6" width="16" height="20" rx="2" ${svgStroke}/>
+    <path d="M46 26 V54 Q46 62 54 62 H66 Q74 62 74 54 V26" ${svgStroke}/>
+    <path d="M46 54 Q46 62 54 62" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>
+    ${svgLabel(96, 46, 'R')}
+  `, 'Corner radius end mill with rounded bottom corners'),
+  'Ball nose end mill': toolSvg(`
+    <rect x="52" y="6" width="16" height="20" rx="2" ${svgStroke}/>
+    <path d="M46 26 V48 Q46 62 60 62 Q74 62 74 48 V26" ${svgStroke}/>
+    ${svgLabel(96, 48, 'R = D/2')}
+  `, 'Ball nose end mill with a hemispherical tip'),
+  'Roughing end mill (hogger)': toolSvg(`
+    <rect x="52" y="6" width="16" height="20" rx="2" ${svgStroke}/>
+    <path d="M46 26 V34 L52 38 L46 42 L52 46 L46 50 L52 54 L46 58 V62 H74 V58 L68 54 L74 50 L68 46 L74 42 L68 38 L74 34 V26 Z" ${svgStroke}/>
+    ${svgLabel(96, 46, 'hogger')}
+  `, 'Roughing end mill with a serrated edge that breaks chips'),
+  'Slot drill (2-flute end mill)': toolSvg(`
+    <rect x="52" y="6" width="16" height="22" rx="2" ${svgStroke}/>
+    <rect x="50" y="28" width="20" height="26" rx="2" ${svgStroke}/>
+    <path d="M50 32 L70 46 M70 32 L50 46" ${svgThin}/>
+    <path d="M50 54 L60 66 L70 54 Z" ${svgStroke}/>
+    ${svgLabel(94, 44, '2 flutes')}
+  `, 'Two-flute slot drill that can plunge and cut a slot'),
+  'Chamfer mill (countersink)': toolSvg(`
+    <rect x="52" y="6" width="16" height="18" rx="2" ${svgStroke}/>
+    <path d="M48 24 V50 L60 62 L72 50 V24 Z" ${svgStroke}/>
+    <path d="M48 50 L60 62 L72 50" ${svgEdge}/>
+    ${svgLabel(92, 40, '90°')}
+  `, 'Chamfer mill with a 90 degree included angle'),
+  'T-slot cutter': toolSvg(`
+    <rect x="52" y="6" width="16" height="26" rx="2" ${svgStroke}/>
+    <rect x="56" y="32" width="8" height="14" ${svgStroke}/>
+    <rect x="30" y="46" width="60" height="12" rx="2" ${svgStroke}/>
+    ${svgLabel(100, 34, 'T-slot')}
+  `, 'T-slot cutter with a wide head on a narrow neck'),
+  'Dovetail cutter': toolSvg(`
+    <rect x="52" y="6" width="16" height="20" rx="2" ${svgStroke}/>
+    <path d="M52 26 L37 52 H83 L68 26" ${svgStroke}/>
+    <path d="M37 52 H83" ${svgEdge}/>
+    ${svgLabel(92, 40, '60°')}
+  `, 'Dovetail cutter with 60 degree angled flutes'),
+  'Woodruff keyseat cutter': toolSvg(`
+    <rect x="54" y="6" width="12" height="22" rx="2" ${svgStroke}/>
+    <circle cx="60" cy="44" r="16" ${svgStroke}/>
+    <circle cx="60" cy="44" r="3" fill="currentColor"/>
+    ${svgLabel(96, 48, 'keyseat')}
+  `, 'Woodruff keyseat cutter with a semicircular profile'),
+  'Thread mill': toolSvg(`
+    <rect x="52" y="6" width="16" height="16" rx="2" ${svgStroke}/>
+    <rect x="50" y="22" width="20" height="36" rx="2" ${svgStroke}/>
+    <path d="M50 26 l6 3 -6 3 6 3 -6 3 6 3 -6 3 6 3 -6 3" ${svgThin}/>
+    ${svgLabel(94, 44, 'helical')}
+  `, 'Thread mill used with helical interpolation'),
+  'Fly cutter': toolSvg(`
+    <rect x="52" y="6" width="16" height="16" rx="2" ${svgStroke}/>
+    <rect x="14" y="26" width="92" height="9" rx="3" ${svgStroke}/>
+    <circle cx="60" cy="30" r="6" ${svgStroke}/>
+    <path d="M14 35 L14 46 L23 40 Z" ${svgFill}/>
+    <path d="M14 35 L14 46 L23 40" ${svgStroke}/>
+    ${svgLabel(84, 20, '1 tooth')}
+  `, 'Fly cutter with a single point tool in a wide arbor'),
+  'Carbide burr (rotary file)': toolSvg(`
+    <rect x="56" y="6" width="8" height="18" rx="2" ${svgStroke}/>
+    <ellipse cx="60" cy="44" rx="13" ry="19" ${svgStroke}/>
+    <path d="M50 32 L70 56 M70 32 L50 56 M60 26 V62" ${svgThin}/>
+    ${svgLabel(94, 44, 'burr')}
+  `, 'Carbide burr with many small flutes for deburring'),
+  'Face mill / shell mill': toolSvg(`
+    <rect x="56" y="6" width="8" height="14" rx="2" ${svgStroke}/>
+    <rect x="16" y="28" width="88" height="18" rx="8" ${svgStroke}/>
+    <rect x="20" y="46" width="10" height="5" rx="1" fill="currentColor" opacity=".5"/>
+    <rect x="38" y="46" width="10" height="5" rx="1" fill="currentColor" opacity=".5"/>
+    <rect x="56" y="46" width="10" height="5" rx="1" fill="currentColor" opacity=".5"/>
+    <rect x="74" y="46" width="10" height="5" rx="1" fill="currentColor" opacity=".5"/>
+    <rect x="92" y="46" width="10" height="5" rx="1" fill="currentColor" opacity=".5"/>
+    ${svgLabel(60, 74, 'Z5 inserts')}
+  `, 'Face mill with replaceable inserts around the edge'),
+  'Slab mill (plain milling cutter)': toolSvg(`
+    <rect x="14" y="28" width="92" height="24" rx="6" ${svgStroke}/>
+    <path d="M26 28 V52 M38 28 V52 M50 28 V52 M62 28 V52 M74 28 V52 M86 28 V52 M98 28 V52" ${svgThin}/>
+    <circle cx="60" cy="40" r="4" ${svgStroke}/>
+    ${svgLabel(60, 74, 'slab mill')}
+  `, 'Slab mill with straight teeth on a horizontal arbor'),
+  'Side and face cutter': toolSvg(`
+    <circle cx="60" cy="42" r="22" ${svgStroke}/>
+    <ellipse cx="60" cy="42" rx="5" ry="22" ${svgHint}/>
+    <path d="M60 20 l-3 -5 M60 64 l-3 5 M38 42 l-5 -3 M82 42 l5 -3" ${svgThin}/>
+    <circle cx="60" cy="42" r="5" ${svgStroke}/>
+    ${svgLabel(96, 22, 'side &amp; face')}
+  `, 'Side and face cutter with teeth on the rim and both sides'),
+  'Slitting saw': toolSvg(`
+    <rect x="56" y="6" width="8" height="12" rx="1" ${svgStroke}/>
+    <circle cx="60" cy="42" r="26" stroke="currentColor" stroke-width="1.5" fill="none"/>
+    <circle cx="60" cy="42" r="20" ${svgHint}/>
+    <circle cx="60" cy="42" r="5" ${svgStroke}/>
+    ${svgLabel(96, 22, 'thin blade')}
+  `, 'Thin slitting saw for deep narrow slots'),
+  'Angular milling cutter': toolSvg(`
+    <rect x="52" y="6" width="16" height="16" rx="2" ${svgStroke}/>
+    <path d="M40 56 L60 22 L80 56" ${svgStroke}/>
+    ${svgLabel(60, 74, '60° included')}
+  `, 'Angular milling cutter with a 60 degree included angle'),
+  'Convex / concave (radius) cutter': toolSvg(`
+    <path d="M12 56 H34 A12 12 0 0 1 58 56 H70 A12 12 0 0 0 94 56 H108" stroke="currentColor" stroke-width="2.4" fill="none"/>
+    ${svgLabel(46, 30, 'convex')}
+    ${svgLabel(82, 74, 'concave')}
+  `, 'Form cutters producing a convex edge and a concave groove'),
+  'Gear hob': toolSvg(`
+    <rect x="56" y="6" width="8" height="14" rx="1" ${svgStroke}/>
+    <rect x="34" y="20" width="52" height="36" rx="6" ${svgStroke}/>
+    <path d="M40 22 L56 54 M52 22 L68 54 M64 22 L80 54" ${svgThin}/>
+    <path d="M46 20 V56 M62 20 V56 M78 20 V56" ${svgHint}/>
+    ${svgLabel(60, 74, 'gear hob')}
+  `, 'Gear hob with helical cutting edges and gashes')
+};
+
+function renderTooling() {
+  const q = norm(search.value);
+  const groups = toolingData
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !q || norm(i.name + ' ' + i.desc).includes(q))
+    }))
+    .filter((g) => g.items.length);
+
+  if (!groups.length) {
+    toolingCards.innerHTML = '<p class="empty">Инструмент не найден. Измени запрос.</p>';
+    return;
+  }
+
+  toolingCards.innerHTML = groups.map((g) => `<section class="tool-group" aria-label="${esc(g.group)}">
+      <h3 class="tool-group-title">${esc(g.group)} <span class="tool-group-ru">· ${esc(g.groupRu)}</span> <span class="badge">${g.items.length}</span></h3>
+      <div class="stack">
+        ${g.items.map((i) => `<article class="info-card">
+          <h4>${esc(i.name)}</h4>
+          ${TOOL_ICONS[i.name] ? `<div class="tool-figure">${TOOL_ICONS[i.name]}</div>` : ''}
+          <p>${esc(i.desc)}</p>
+        </article>`).join('')}
+      </div>
+    </section>`).join('');
+}
+
 // ===== Калькуляторы =====
 const CALCS = [
   {
@@ -529,6 +802,7 @@ function renderActive() {
   else if (currentSection === 'params') renderParams();
   else if (currentSection === 'examples') renderExamples();
   else if (currentSection === 'turning') renderTurning();
+  else if (currentSection === 'tooling') renderTooling();
   else if (currentSection === 'errors') renderErrors();
   else if (currentSection === 'controllers') renderControllers();
   else if (currentSection === 'notes') renderNotes();
