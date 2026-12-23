@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CNC-BOOK">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4f91"/>
+      <stop offset="1" stop-color="#0b1524"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#4da3ff" stroke-width="14" stroke-dasharray="64 36" opacity="0.55"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#4da3ff" stroke-width="6" opacity="0.25"/>
+  <text x="256" y="296" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="128" font-weight="700" fill="#e6edf6" letter-spacing="4">ЧПУ</text>
+</svg>
