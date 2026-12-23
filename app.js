@@ -196,10 +196,10 @@ function renderParams() {
     return;
   }
   paramRows.innerHTML = rows.map((p) => `<tr>
-      <td data-label="Адрес"><code>${esc(p[0])}</code></td>
-      <td data-label="Назначение">${esc(p[1])}</td>
-      <td data-label="Пример"><code>${esc(p[2])}</code></td>
-      <td data-label="Особенности">${esc(p[3])}</td>
+      <td><code>${esc(p[0])}</code></td>
+      <td>${esc(p[1])}</td>
+      <td><code>${esc(p[2])}</code></td>
+      <td>${esc(p[3])}</td>
     </tr>`).join('');
 }
 
@@ -314,8 +314,8 @@ const CALCS = [
       { id: 'd', label: 'Диаметр (D), мм', placeholder: '50' }
     ],
     validate: (v) => (v.vc > 0 && v.d > 0 ? true : 'Скорость резания и диаметр должны быть больше нуля.'),
-    compute: (v) => Math.round((1000 * v.vc) / (Math.PI * v.d)),
-    format: (n) => `${fmt(n)} об/мин`
+    compute: (v) => (1000 * v.vc) / (Math.PI * v.d),
+    format: (n) => `${fmt(n, 2)} об/мин\nОкруглённое значение для стойки: ${fmt(Math.round(n))} об/мин`
   },
   {
     id: 'vc',
@@ -327,7 +327,7 @@ const CALCS = [
     ],
     validate: (v) => (v.d > 0 && v.n > 0 ? true : 'Диаметр и обороты должны быть больше нуля.'),
     compute: (v) => (Math.PI * v.d * v.n) / 1000,
-    format: (n) => `${fmt(n, 1)} м/мин`
+    format: (n) => `${fmt(n, 2)} м/мин`
   },
   {
     id: 'vf',
@@ -344,11 +344,11 @@ const CALCS = [
       return true;
     },
     compute: (v) => v.fz * v.z * v.n,
-    format: (n) => `${fmt(n)} мм/мин`
+    format: (n) => `${fmt(n, 2)} мм/мин\nОкруглённое значение подачи: ${fmt(Math.round(n))} мм/мин`
   },
   {
     id: 'ap',
-    title: 'Глубина резания (ap)',
+    title: 'Радиальная глубина резания при точении (ap)',
     formula: 'ap = (D_исх − D_кон) / 2',
     fields: [
       { id: 'din', label: 'Исходный диаметр, мм', placeholder: '52' },
@@ -360,7 +360,7 @@ const CALCS = [
       return true;
     },
     compute: (v) => (v.din - v.dout) / 2,
-    format: (n) => `${fmt(n, 2)} мм`
+    format: (n) => `${fmt(n, 3)} мм`
   }
 ];
 
@@ -422,7 +422,13 @@ calcContainer.addEventListener('click', (event) => {
     return;
   }
 
-  result.textContent = 'Результат: ' + calc.format(calc.compute(values));
+  const calculated = calc.compute(values);
+  if (!Number.isFinite(calculated)) {
+    result.textContent = 'Результат выходит за допустимый числовой диапазон. Проверь введённые значения.';
+    result.classList.add('error');
+    return;
+  }
+  result.textContent = 'Результат: ' + calc.format(calculated);
   result.classList.remove('error');
 });
 
