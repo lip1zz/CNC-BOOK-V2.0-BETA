@@ -581,6 +581,7 @@ const hideHelpForeverBtn = $('#hideHelpForever');
 const ua = navigator.userAgent || '';
 const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(ua);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function installHelpMessage() {
   if (isIOS) return 'Добавить на экран: в Safari нажми «Поделиться» → «На экран Домой» → «Добавить».';
@@ -599,6 +600,11 @@ helpText.textContent = installHelpMessage();
 
 function applyLayout() {
   const desktop = mqDesktop.matches;
+  const installed = isStandalone();
+  installBtn.classList.toggle('hide', installed);
+  installBtn.setAttribute('aria-hidden', String(installed));
+  installBtn.tabIndex = installed ? -1 : 0;
+  if (installed) help.classList.add('hide');
   document.documentElement.dataset.layout = desktop ? 'desktop' : 'mobile';
   installBtn.textContent = desktop ? 'Установить' : 'На экран +';
   if (desktop) help.classList.add('hide');
@@ -625,10 +631,18 @@ window.addEventListener('beforeinstallprompt', (e) => {
 
 window.addEventListener('appinstalled', () => {
   deferredPrompt = null;
+  installBtn.classList.add('hide');
+  installBtn.setAttribute('aria-hidden', 'true');
+  installBtn.tabIndex = -1;
   help.classList.add('hide');
 });
 
 installBtn.addEventListener('click', async () => {
+  if (isStandalone()) {
+    installBtn.classList.add('hide');
+    help.classList.add('hide');
+    return;
+  }
   if (deferredPrompt) {
     const promptEvent = deferredPrompt;
     deferredPrompt = null;
