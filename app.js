@@ -196,10 +196,10 @@ function renderParams() {
     return;
   }
   paramRows.innerHTML = rows.map((p) => `<tr>
-      <td><code>${esc(p[0])}</code></td>
-      <td>${esc(p[1])}</td>
-      <td><code>${esc(p[2])}</code></td>
-      <td>${esc(p[3])}</td>
+      <td data-label="Адрес"><code>${esc(p[0])}</code></td>
+      <td data-label="Назначение">${esc(p[1])}</td>
+      <td data-label="Пример"><code>${esc(p[2])}</code></td>
+      <td data-label="Особенности">${esc(p[3])}</td>
     </tr>`).join('');
 }
 
