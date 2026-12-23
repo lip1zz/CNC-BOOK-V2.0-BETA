@@ -1,154 +1,223 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark" data-layout="mobile">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101722">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ЧПУ справочник">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<title>CNC-BOOK — Справочник программиста ЧПУ</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>CNC-BOOK — Справочник программиста ЧПУ</title>
+  <meta name="description" content="Карманный справочник по программированию станков с ЧПУ: команды, циклы, примеры управляющих программ, инженерные расчёты, база ошибок и стойки.">
+  <meta name="theme-color" content="#101722">
+  <meta name="color-scheme" content="dark light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CNC-BOOK">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<main class="wrap">
-  <header class="top">
+  <a class="skip-link" href="#main">К содержанию</a>
+
+  <header class="topbar">
     <div class="brand">
-      <div class="logo">ЧПУ</div>
+      <span class="brand-logo" aria-hidden="true">ЧПУ</span>
       <div>
-        <div class="eyebrow">CNC-BOOK</div>
-        <h1>Справочник по программированию станков с ЧПУ</h1>
+        <h1>CNC-BOOK</h1>
+        <p class="tagline">Справочник по программированию станков с ЧПУ</p>
       </div>
     </div>
     <div class="top-actions">
-      <button class="topbtn" id="themeBtn" type="button">Светлая тема</button>
-      <button class="topbtn" id="installBtn">На экран +</button>
+      <button id="themeBtn" class="btn ghost" type="button" aria-label="Включить светлую тему">Светлая тема</button>
+      <button id="installBtn" class="btn primary" type="button">На экран +</button>
     </div>
   </header>
 
-  <section class="hero">
-    <h2>Инженерный справочник под рукой</h2>
+  <section class="hero" aria-labelledby="heroTitle">
+    <h2 id="heroTitle">Инженерный справочник под рукой</h2>
     <p>Команды, циклы, примеры управляющих программ, инженерные расчёты и база ошибок. Для фрезерных, токарных и многокоординатных станков.</p>
-    <div class="stats">
-      <span class="pill">Fanuc</span><span class="pill">SINUMERIK</span><span class="pill">Haas</span><span class="pill">Syntec</span><span class="pill">Mitsubishi</span><span class="pill">Heidenhain</span>
-    </div>
+    <ul class="chips" aria-label="Поддерживаемые стойки">
+      <li class="chip">Fanuc</li>
+      <li class="chip">SINUMERIK</li>
+      <li class="chip">Haas</li>
+      <li class="chip">Syntec</li>
+      <li class="chip">Mitsubishi</li>
+      <li class="chip">Heidenhain</li>
+    </ul>
   </section>
 
-  <div class="install" id="iosHelp">
-    <b>Добавить на экран iPhone:</b> открой сайт в Safari → нажми «Поделиться» → «На экран Домой» → «Добавить». 
-    <button class="smallbtn" id="hideHelp">Понятно</button>
-    <button class="smallbtn" id="hideHelpForever" type="button">Больше не показывать</button>
-  </div>
-
-  <div class="searchbox">
-    <input class="search" id="search" type="search" placeholder="Поиск: G01, CYCLE84, резьба, обороты..." autocomplete="off">
-  </div>
-
-  <div class="filters" id="kindFilters">
-    <button class="chip active" data-kind="all">Все команды</button>
-    <button class="chip" data-kind="G">G-коды</button>
-    <button class="chip" data-kind="M">M-коды</button>
-    <button class="chip" data-kind="CYCLE">Циклы Siemens</button>
-    <button class="chip" data-kind="P">Параметры</button>
-  </div>
-
-  <section class="cycle-panel hide" id="cyclePanel">
-    <div class="cycle-banner">
-      <div class="cycle-kicker">SINUMERIK 840D</div>
-      <h2>Технологические циклы</h2>
-      <p>15 циклов из таблицы руководства. Выбери тип операции или найди цикл по номеру.</p>
+  <div id="iosHelp" class="notice hide" role="status">
+    <p id="installHelpText"></p>
+    <div class="notice-actions">
+      <button id="hideHelp" class="btn small" type="button">Понятно</button>
+      <button id="hideHelpForever" class="btn small ghost" type="button">Больше не показывать</button>
     </div>
-    <div class="cycle-categories" id="cycleCategories">
-      <button class="cycle-chip active" data-cycle-group="all">Все циклы</button>
-      <button class="cycle-chip" data-cycle-group="Фрезерование">Фрезерование</button>
-      <button class="cycle-chip" data-cycle-group="Сверление">Сверление</button>
-      <button class="cycle-chip" data-cycle-group="Растачивание">Растачивание</button>
-      <button class="cycle-chip" data-cycle-group="Резьба">Резьба</button>
-    </div>
-    <div class="cycle-note">⚠ В таблице указаны названия циклов, но не их аргументы. Параметры сверяй с руководством именно своей версии SINUMERIK 840D.</div>
-  </section>
-
-  <div class="selectrow">
-    <select id="machine">
-      <option value="all">Все станки</option>
-      <option>Фрезерный</option>
-      <option>Токарный</option>
-      <option>5-осевой</option>
-    </select>
-    <select id="control">
-      <option value="all">Все стойки</option>
-      <option>Fanuc</option>
-      <option>Siemens</option>
-      <option>Haas</option>
-      <option>Syntec</option>
-      <option>Mitsubishi</option>
-      <option>Heidenhain</option>
-      <option>Другие</option>
-    </select>
   </div>
 
-  <nav class="tabs main-tabs" id="mainTabs">
-    <button class="tab active" data-section="codes">Команды</button>
-    <button class="tab" data-section="params">Параметры</button>
-    <button class="tab" data-section="examples">Примеры УП</button>
-    <button class="tab" data-section="turning">Токарная</button>
-    <button class="tab" data-section="calculators">Калькуляторы</button>
-    <button class="tab" data-section="errors">Ошибки</button>
-    <button class="tab" data-section="controllers">Стойки</button>
-    <button class="tab" data-section="notes">Важно знать</button>
+  <nav class="main-tabs" aria-label="Разделы справочника">
+    <button class="tab active" type="button" data-section="codes" aria-pressed="true">Команды</button>
+    <button class="tab" type="button" data-section="params" aria-pressed="false">Параметры</button>
+    <button class="tab" type="button" data-section="examples" aria-pressed="false">Примеры УП</button>
+    <button class="tab" type="button" data-section="turning" aria-pressed="false">Токарная</button>
+    <button class="tab" type="button" data-section="calculators" aria-pressed="false">Калькуляторы</button>
+    <button class="tab" type="button" data-section="errors" aria-pressed="false">Ошибки</button>
+    <button class="tab" type="button" data-section="controllers" aria-pressed="false">Стойки</button>
+    <button class="tab" type="button" data-section="notes" aria-pressed="false">Важно знать</button>
   </nav>
 
-  <section id="codesView">
-    <div class="sectionhead"><h2 id="listTitle">Справочник команд</h2><span class="count" id="count"></span></div>
-    <div class="cards" id="cards"></div>
-  </section>
+  <main id="main" class="wrap">
+    <section class="toolbar" aria-label="Поиск и фильтры">
+      <div id="searchWrap" class="search-wrap">
+        <label class="sr-only" for="search">Поиск по справочнику</label>
+        <input id="search" type="search" placeholder="Поиск: G71, M08, CYCLE81…" autocomplete="off" enterkeyhint="search">
+      </div>
 
-  <section id="paramsView" class="hide">
-    <div class="sectionhead"><h2>Буквенные адреса и параметры</h2><span class="count">основные параметры</span></div>
-    <div class="tablewrap"><table><thead><tr><th>Адрес</th><th>Назначение</th><th>Пример</th><th>Особенности</th></tr></thead><tbody id="paramRows"></tbody></table></div>
-  </section>
+      <div id="codeFilters" class="filters">
+        <div class="segmented" role="group" aria-label="Тип команды">
+          <button type="button" class="seg active" data-kind="all" aria-pressed="true">Все команды</button>
+          <button type="button" class="seg" data-kind="G" aria-pressed="false">G-коды</button>
+          <button type="button" class="seg" data-kind="M" aria-pressed="false">M-коды</button>
+          <button type="button" class="seg" data-kind="CYCLE" aria-pressed="false">Циклы Siemens</button>
+        </div>
+        <div id="selectsWrap" class="selects">
+          <label>Станок
+            <select id="machine">
+              <option value="all">Все станки</option>
+              <option value="Фрезерный">Фрезерный</option>
+              <option value="Токарный">Токарный</option>
+              <option value="5-осевой">5-осевой</option>
+            </select>
+          </label>
+          <label>Стойка
+            <select id="control">
+              <option value="all">Все стойки</option>
+              <option value="Fanuc">Fanuc</option>
+              <option value="Siemens">Siemens</option>
+              <option value="Haas">Haas</option>
+              <option value="Syntec">Syntec</option>
+              <option value="Mitsubishi">Mitsubishi</option>
+              <option value="Heidenhain">Heidenhain</option>
+              <option value="Другие">Другие</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
 
-  <section id="examplesView" class="hide">
-    <div class="sectionhead"><h2>Примеры управляющих программ</h2></div>
-    <div class="cards" id="examplesCards"></div>
-  </section>
+    <!-- Команды -->
+    <section id="codesView" class="view" aria-labelledby="listTitle">
+      <div class="section-head">
+        <div>
+          <h2 id="listTitle">Справочник команд</h2>
+          <p id="count" class="count" aria-live="polite"></p>
+        </div>
+        <div id="cyclePanel" class="segmented hide" role="group" aria-label="Группа циклов">
+          <button type="button" class="seg active" data-cycle-group="all" aria-pressed="true">Все циклы</button>
+          <button type="button" class="seg" data-cycle-group="Фрезерование" aria-pressed="false">Фрезерование</button>
+          <button type="button" class="seg" data-cycle-group="Сверление" aria-pressed="false">Сверление</button>
+          <button type="button" class="seg" data-cycle-group="Растачивание" aria-pressed="false">Растачивание</button>
+          <button type="button" class="seg" data-cycle-group="Резьба" aria-pressed="false">Резьба</button>
+        </div>
+      </div>
+      <div id="cards" class="cards" data-cols="1"></div>
+    </section>
 
-  <section id="turningView" class="hide">
-    <div class="sectionhead"><h2>Токарная обработка</h2></div>
-    <div class="cards" id="turningCards"></div>
-  </section>
+    <!-- Параметры -->
+    <section id="paramsView" class="view hide" aria-labelledby="paramsTitle">
+      <h2 id="paramsTitle">Буквенные адреса и параметры</h2>
+      <p class="hint">Основные адреса. Смысл зависит от стойки и команды, в которой адрес используется.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Адрес</th>
+              <th scope="col">Назначение</th>
+              <th scope="col">Пример</th>
+              <th scope="col">Особенности</th>
+            </tr>
+          </thead>
+          <tbody id="paramRows"></tbody>
+        </table>
+      </div>
+    </section>
 
-  <section id="calculatorsView" class="hide">
-    <div class="sectionhead"><h2>Инженерные расчёты</h2></div>
-    <div class="cards calc-grid" id="calcContainer"></div>
-  </section>
+    <!-- Примеры УП -->
+    <section id="examplesView" class="view hide" aria-labelledby="examplesTitle">
+      <h2 id="examplesTitle">Примеры управляющих программ</h2>
+      <p class="hint">Учебные примеры с построчным пояснением. Кнопка копирует чистый текст программы — без нумерации строк.</p>
+      <div id="examplesCards" class="stack"></div>
+    </section>
 
-  <section id="errorsView" class="hide">
-    <div class="sectionhead"><h2>База типовых ошибок</h2></div>
-    <div class="cards" id="errorsCards"></div>
-  </section>
+    <!-- Токарная обработка -->
+    <section id="turningView" class="view hide" aria-labelledby="turningTitle">
+      <h2 id="turningTitle">Токарная обработка</h2>
+      <p class="hint">Оси, режимы, циклы точения и резьбы, коррекция вершины резца.</p>
+      <div id="turningCards" class="stack"></div>
+    </section>
 
-  <section id="controllersView" class="hide">
-    <div class="sectionhead"><h2>Справочник по стойкам ЧПУ</h2></div>
-    <div class="cards" id="controllersCards"></div>
-  </section>
+    <!-- Калькуляторы -->
+    <section id="calculatorsView" class="view hide" aria-labelledby="calcTitle">
+      <h2 id="calcTitle">Инженерные расчёты</h2>
+      <p class="hint">Учебные формулы для оценки режимов резания. Дробную часть вводи через запятую или точку. Значения в полях — примеры.</p>
+      <div id="calcContainer" class="calc-grid"></div>
+    </section>
 
-  <section id="notesView" class="hide">
-    <div class="sectionhead"><h2>Перед запуском программы</h2></div>
-    <div class="cards">
-      <article class="item"><div class="detail"><b>1. Проверяй модальные режимы</b><div class="v">G90/G91, G94/G95, G17/G18/G19 и коррекции могут сохранять действие в следующих кадрах.</div></div></article>
-      <article class="item"><div class="detail"><b>2. Не переноси M-коды вслепую</b><div class="v">M-коды часто назначаются изготовителем станка через PLC. Один номер может управлять разными механизмами.</div></div></article>
-      <article class="item"><div class="detail"><b>3. Учитывай диалект стойки</b><div class="v">Например, G71 на токарном Fanuc — цикл чернового точения, а в Heidenhain ISO — выбор миллиметров.</div></div></article>
-      <article class="item"><div class="detail"><b>4. Проверяй координаты и инструмент</b><div class="v">Уточняй диаметр/радиус X на токарном, рабочий ноль, длину и радиус инструмента.</div></div></article>
-      <article class="item"><div class="detail"><b>5. 5-осевая обработка</b><div class="v">TRAORI, TCPM, PLANE и G43.4 требуют правильной кинематической конфигурации и активированных опций.</div></div></article>
-    </div>
-    <p class="note">Примеры в справочнике учебные. Перед запуском проверяй руководство именно своей стойки и модели станка, затем выполняй симуляцию.</p>
-  </section>
+    <!-- Ошибки -->
+    <section id="errorsView" class="view hide" aria-labelledby="errorsTitle">
+      <h2 id="errorsTitle">База типовых ошибок</h2>
+      <p class="hint">Типовые аварии и ошибки программ с возможными причинами и порядком действий. Номера и тексты сообщений зависят от стойки и версии ПО.</p>
+      <div id="errorsCards" class="stack"></div>
+    </section>
 
-  <footer class="footer">CNC-BOOK · Карманный справочник<br>Коды и циклы могут отличаться по версии стойки, опциям и настройкам изготовителя станка.</footer>
-</main>
-<script type="module" src="./js/app.js"></script>
+    <!-- Стойки -->
+    <section id="controllersView" class="view hide" aria-labelledby="controllersTitle">
+      <h2 id="controllersTitle">Справочник по стойкам ЧПУ</h2>
+      <p class="hint">Особенности синтаксиса и различия между распространёнными стойками.</p>
+      <div id="controllersCards" class="stack"></div>
+    </section>
+
+    <!-- Важно знать -->
+    <section id="notesView" class="view hide" aria-labelledby="notesTitle">
+      <h2 id="notesTitle">Перед запуском программы</h2>
+      <div class="stack">
+        <article class="info-card" data-note data-search="модальные режимы G90 G91 G94 G95 G17 G18 G19 коррекции">
+          <h3>1. Проверяй модальные режимы</h3>
+          <p>G90/G91, G94/G95, G17/G18/G19 и коррекции могут сохранять действие в следующих кадрах.</p>
+        </article>
+        <article class="info-card" data-note data-search="M-коды PLC изготовитель станка назначение">
+          <h3>2. Не переноси M-коды вслепую</h3>
+          <p>M-коды часто назначаются изготовителем станка через PLC. Один номер может управлять разными механизмами.</p>
+        </article>
+        <article class="info-card" data-note data-search="диалект стойки G71 Heidenhain миллиметры">
+          <h3>3. Учитывай диалект стойки</h3>
+          <p>Например, G71 на токарном Fanuc — цикл чернового точения, а в Heidenhain ISO — выбор миллиметров.</p>
+        </article>
+        <article class="info-card" data-note data-search="координаты инструмент диаметр радиус X токарный рабочий ноль корректор">
+          <h3>4. Проверяй координаты и инструмент</h3>
+          <p>Уточняй диаметр/радиус X на токарном, рабочий ноль, длину и радиус инструмента.</p>
+        </article>
+        <article class="info-card" data-note data-search="5-осевая обработка TRAORI TCPM PLANE G43.4 кинематика опции">
+          <h3>5. 5-осевая обработка</h3>
+          <p>TRAORI, TCPM, PLANE и G43.4 требуют правильной кинематической конфигурации и активированных опций.</p>
+        </article>
+        <article class="info-card" data-note data-search="симуляция проверка руководство стойка безопасность">
+          <h3>6. Симуляция до запуска</h3>
+          <p>Примеры в справочнике учебные. Перед запуском проверяй руководство именно своей стойки и модели станка, затем выполняй симуляцию.</p>
+        </article>
+      </div>
+      <p id="notesEmpty" class="empty hide">Ничего не найдено. Измени запрос.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><strong>CNC-BOOK</strong> · Карманный справочник</p>
+    <p>Коды и циклы могут отличаться по версии стойки, опциям и настройкам изготовителя станка.</p>
+    <p>Данные в сборке — учебная демонстрационная подборка. Перед запуском программы на реальном станке сверяй синтаксис с руководством оператора и выполняй симуляцию.</p>
+  </footer>
+
+  <noscript>
+    <p style="max-width: 720px; margin: 16px auto; padding: 0 16px;">Для работы справочника нужен включённый JavaScript.</p>
+  </noscript>
+
+  <script type="module" src="src/app.js"></script>
 </body>
 </html>
