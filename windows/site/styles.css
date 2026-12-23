@@ -313,7 +313,7 @@ code {
   font-size: 0.9rem;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .tab:hover {
@@ -401,7 +401,7 @@ code {
   font: inherit;
   font-size: 0.84rem;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s;
 }
 
 .seg:hover {
@@ -873,7 +873,7 @@ td.empty {
 
 .field input::placeholder {
   color: var(--muted);
-  opacity: 0.6;
+  opacity: 1;
 }
 
 .calc-actions {
@@ -1093,4 +1093,41 @@ html[data-festive="off"] .garland-layer {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+
+/* ===== Группы калькуляторов ===== */
+.calc-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin-top: 12px;
+}
+
+.calc-group-title {
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+  color: var(--accent-2);
+}
+
+.calc-card h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.field select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.calc-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }

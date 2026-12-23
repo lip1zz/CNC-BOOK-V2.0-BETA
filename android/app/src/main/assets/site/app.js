@@ -1,5 +1,6 @@
 // CNC-BOOK — логика приложения
 import { D, params, programExamples, turningData, toolingData, toleranceData, errorsDB, controllersDB } from './data.js';
+import { CALCS } from './calc.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -34,7 +35,6 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = t;
   document.documentElement.style.colorScheme = t;
   themeBtn.textContent = t === 'dark' ? 'Светлая тема' : 'Тёмная тема';
-  themeBtn.setAttribute('aria-label', t === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t === 'dark' ? '#101722' : '#f2f5f8');
 }
@@ -631,90 +631,73 @@ function renderTolerances() {
 }
 
 // ===== Калькуляторы =====
-const CALCS = [
-  {
-    id: 'rpm',
-    title: 'Обороты шпинделя (n)',
-    formula: 'n = (1000 × Vc) / (π × D)',
-    fields: [
-      { id: 'vc', label: 'Скорость резания (Vc), м/мин', placeholder: '180' },
-      { id: 'd', label: 'Диаметр (D), мм', placeholder: '50' }
-    ],
-    validate: (v) => (v.vc > 0 && v.d > 0 ? true : 'Скорость резания и диаметр должны быть больше нуля.'),
-    compute: (v) => (1000 * v.vc) / (Math.PI * v.d),
-    format: (n) => `${fmt(n, 2)} об/мин\nОкруглённое значение для стойки: ${fmt(Math.round(n))} об/мин`
-  },
-  {
-    id: 'vc',
-    title: 'Скорость резания (Vc)',
-    formula: 'Vc = (π × D × n) / 1000',
-    fields: [
-      { id: 'd', label: 'Диаметр (D), мм', placeholder: '50' },
-      { id: 'n', label: 'Обороты (n), об/мин', placeholder: '1200' }
-    ],
-    validate: (v) => (v.d > 0 && v.n > 0 ? true : 'Диаметр и обороты должны быть больше нуля.'),
-    compute: (v) => (Math.PI * v.d * v.n) / 1000,
-    format: (n) => `${fmt(n, 2)} м/мин`
-  },
-  {
-    id: 'vf',
-    title: 'Минутная подача (Vf)',
-    formula: 'Vf = fz × z × n',
-    fields: [
-      { id: 'fz', label: 'Подача на зуб (fz), мм', placeholder: '0,05' },
-      { id: 'z', label: 'Число зубьев (z)', placeholder: '4' },
-      { id: 'n', label: 'Обороты (n), об/мин', placeholder: '3000' }
-    ],
-    validate: (v) => {
-      if (!(v.fz > 0 && v.z > 0 && v.n > 0)) return 'Подача на зуб, число зубьев и обороты должны быть больше нуля.';
-      if (!Number.isInteger(v.z)) return 'Число зубьев должно быть целым числом.';
-      return true;
-    },
-    compute: (v) => v.fz * v.z * v.n,
-    format: (n) => `${fmt(n, 2)} мм/мин\nОкруглённое значение подачи: ${fmt(Math.round(n))} мм/мин`
-  },
-  {
-    id: 'ap',
-    title: 'Радиальная глубина резания при точении (ap)',
-    formula: 'ap = (D_исх − D_кон) / 2',
-    fields: [
-      { id: 'din', label: 'Исходный диаметр, мм', placeholder: '52' },
-      { id: 'dout', label: 'Конечный диаметр, мм', placeholder: '48' }
-    ],
-    validate: (v) => {
-      if (!(v.din > 0 && v.dout >= 0)) return 'Диаметры не могут быть отрицательными, исходный — больше нуля.';
-      if (v.din <= v.dout) return 'Исходный диаметр должен быть больше конечного.';
-      return true;
-    },
-    compute: (v) => (v.din - v.dout) / 2,
-    format: (n) => `${fmt(n, 3)} мм`
+function calcFieldMarkup(field) {
+  if (field.type === 'select') {
+    return `<label class="field"><span>${esc(field.label)}</span><select data-field="${esc(field.id)}">${(field.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select></label>`;
   }
-];
-
-function renderCalculators() {
-  calcContainer.innerHTML = CALCS.map((c) => `<article class="calc-card" data-calc="${c.id}">
-      <h3>${esc(c.title)}</h3>
-      <p class="formula">${esc(c.formula)}</p>
-      ${c.fields.map((f) => `<label class="field">
-          <span>${esc(f.label)}</span>
-          <input type="text" inputmode="decimal" autocomplete="off" data-field="${f.id}" placeholder="${esc(f.placeholder || '0')}">
-        </label>`).join('')}
-      <div class="calc-actions">
-        <button type="button" class="btn primary" data-action="calc">Рассчитать</button>
-        <button type="button" class="btn ghost" data-action="clear">Очистить</button>
-      </div>
-      <p class="calc-result" data-result aria-live="polite">Результат: —</p>
-    </article>`).join('');
+  return `<label class="field"><span>${esc(field.label)}</span><input type="text" inputmode="decimal" autocomplete="off" data-field="${esc(field.id)}" placeholder="${esc(field.placeholder || '0')}"></label>`;
 }
 
-function readCalcValues(card) {
+function renderCalculators() {
+  const groups = Array.from(new Set(CALCS.map((c) => c.group)));
+  calcContainer.innerHTML = groups.map((group) => `<section class="calc-group" aria-label="${esc(group)}">
+      <h3 class="calc-group-title">${esc(group)}</h3>
+      <div class="calc-grid">
+        ${CALCS.filter((c) => c.group === group).map((c) => `<article class="calc-card" data-calc="${esc(c.id)}">
+          <h4>${esc(c.title)}</h4>
+          <p class="formula">${esc(c.formula)}</p>
+          <fieldset class="calc-fields">
+            <legend class="sr-only">${esc(c.title)}</legend>
+            ${c.fields.map(calcFieldMarkup).join('')}
+          </fieldset>
+          <div class="calc-actions">
+            <button type="button" class="btn primary" data-action="calc">Рассчитать</button>
+            <button type="button" class="btn ghost" data-action="clear">Очистить</button>
+          </div>
+          <p class="calc-result" role="status" aria-atomic="true" data-result>Результат: —</p>
+        </article>`).join('')}
+      </div>
+    </section>`).join('');
+}
+
+const hasInvalidNumber = (value) => {
+  if (typeof value === 'number') return !Number.isFinite(value);
+  if (Array.isArray(value)) return value.some(hasInvalidNumber);
+  if (value && typeof value === 'object') return Object.values(value).some(hasInvalidNumber);
+  return false;
+};
+
+// Поддерживает «1000.5», «1000,5» и «1.000,5» (последний разделитель — десятичный).
+function parseNumber(raw) {
+  let s = String(raw).trim().replace(/\s+/g, '');
+  if (!s) return NaN;
+  const hasComma = s.includes(',');
+  const hasDot = s.includes('.');
+  if (hasComma && hasDot) {
+    s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  } else if (hasComma) {
+    s = s.replace(',', '.');
+  }
+  if ((s.match(/\./g) || []).length > 1 || s.includes(',')) return NaN;
+  return Number(s);
+}
+
+function readCalcValues(card, calc) {
   const values = {};
   let allFilled = true;
-  $$('input[data-field]', card).forEach((input) => {
-    const raw = input.value.trim().replace(/\s+/g, '').replace(',', '.');
-    const num = raw === '' ? NaN : Number(raw);
+  calc.fields.forEach((field) => {
+    const el = card.querySelector(`[data-field="${field.id}"]`);
+    if (!el) {
+      allFilled = false;
+      return;
+    }
+    if (field.type === 'select') {
+      values[field.id] = el.value;
+      return;
+    }
+    const num = parseNumber(el.value);
     if (!Number.isFinite(num)) allFilled = false;
-    values[input.dataset.field] = num;
+    values[field.id] = num;
   });
   return { values, allFilled };
 }
@@ -725,17 +708,18 @@ calcContainer.addEventListener('click', (event) => {
   const card = btn.closest('.calc-card');
   if (!card) return;
   const calc = CALCS.find((c) => c.id === card.dataset.calc);
-  const result = $('[data-result]', card);
+  const result = card.querySelector('[data-result]');
   if (!calc || !result) return;
 
   if (btn.dataset.action === 'clear') {
-    $$('input[data-field]', card).forEach((input) => { input.value = ''; });
+    card.querySelectorAll('input[data-field]').forEach((input) => { input.value = ''; });
+    card.querySelectorAll('select[data-field]').forEach((select) => { select.selectedIndex = 0; });
     result.textContent = 'Результат: —';
     result.classList.remove('error');
     return;
   }
 
-  const { values, allFilled } = readCalcValues(card);
+  const { values, allFilled } = readCalcValues(card, calc);
   if (!allFilled) {
     result.textContent = 'Введи числа во все поля. Дробная часть — через запятую или точку.';
     result.classList.add('error');
@@ -750,12 +734,12 @@ calcContainer.addEventListener('click', (event) => {
   }
 
   const calculated = calc.compute(values);
-  if (!Number.isFinite(calculated)) {
+  if (hasInvalidNumber(calculated)) {
     result.textContent = 'Результат выходит за допустимый числовой диапазон. Проверь введённые значения.';
     result.classList.add('error');
     return;
   }
-  result.textContent = 'Результат: ' + calc.format(calculated);
+  result.textContent = 'Результат: ' + calc.format(calculated, values);
   result.classList.remove('error');
 });
 

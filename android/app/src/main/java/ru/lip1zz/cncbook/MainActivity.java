@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -18,16 +19,20 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends Activity {
+    private static final String TAG = "CNC-BOOK";
     // Тот же источник обновлений, что и у Windows-приложения.
     private static final String UPDATE_BASE = "https://lip1zz.github.io/CNC-BOOK-V2.0-BETA/";
+    private static final String UPDATE_HOST = "lip1zz.github.io";
     private static final String PREFS = "cnc-book-update";
     private static final String KEY_VERSION = "site_version";
     private static final int MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -35,6 +40,9 @@ public class MainActivity extends Activity {
         "index.html", "app.js", "data.js", "styles.css", "manifest.json", "sw.js",
         "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-512-maskable.png"
     };
+
+    // Защита от двух параллельных загрузок (двойной старт, пересоздание Activity).
+    private static final AtomicBoolean DOWNLOADING = new AtomicBoolean(false);
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
@@ -47,12 +55,12 @@ public class MainActivity extends Activity {
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         executor = Executors.newSingleThreadExecutor();
 
-        File updateDir = updateDir();
-        updateDir.mkdirs();
+        File updateRoot = updateRoot();
+        updateRoot.mkdirs();
 
         assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                .addPathHandler("/update/", new WebViewAssetLoader.InternalStoragePathHandler(this, updateDir))
+                .addPathHandler("/update/", new WebViewAssetLoader.InternalStoragePathHandler(this, updateRoot))
                 .build();
 
         webView = new WebView(this);
@@ -82,19 +90,33 @@ public class MainActivity extends Activity {
         checkForUpdates();
     }
 
-    private File updateDir() {
+    private File updateRoot() {
         return new File(getFilesDir(), "site-update");
     }
 
-    private boolean updateReady() {
-        File dir = updateDir();
+    private File versionDir(String version) {
+        return new File(updateRoot(), version);
+    }
+
+    private boolean isVersionReady(String version) {
+        if (version == null || version.length() == 0) return false;
+        File dir = versionDir(version);
         return new File(dir, ".complete").isFile()
                 && new File(dir, "index.html").isFile()
                 && new File(dir, "app.js").isFile();
     }
 
+    private String activeVersion() {
+        String saved = prefs().getString(KEY_VERSION, "");
+        return isVersionReady(saved) ? saved : null;
+    }
+
     private void loadSite() {
-        String path = updateReady() ? "/update/index.html" : "/assets/site/index.html";
+        if (webView == null) return;
+        // Каждая версия обновления лежит в своей папке: отдельный scope Service Worker,
+        // поэтому новые файлы не подменяются старым кэшем.
+        String version = activeVersion();
+        String path = version != null ? "/update/" + version + "/index.html" : "/assets/site/index.html";
         webView.loadUrl("https://appassets.androidplatform.net" + path);
     }
 
@@ -111,11 +133,10 @@ public class MainActivity extends Activity {
     }
 
     private String localVersion() {
-        if (updateReady()) {
-            String saved = prefs().getString(KEY_VERSION, "");
-            if (saved != null && saved.length() > 0) return saved;
-        }
-        return installedVersion();
+        String installed = installedVersion();
+        String saved = prefs().getString(KEY_VERSION, "");
+        if (saved != null && saved.length() > 0 && compareVersions(saved, installed) > 0) return saved;
+        return installed;
     }
 
     private void checkForUpdates() {
@@ -126,14 +147,15 @@ public class MainActivity extends Activity {
                 if (compareVersions(remote, localVersion()) <= 0) return;
                 final String notes = info.optString("notes", "");
                 runOnUiThread(() -> askToUpdate(remote, notes));
-            } catch (Exception ignored) {
+            } catch (Exception e) {
                 // Нет сети или репозиторий недоступен: работаем со встроенной версией.
+                Log.w(TAG, "Проверка обновлений не удалась: " + e);
             }
         });
     }
 
     private void askToUpdate(final String version, String notes) {
-        if (isFinishing() || isDestroyed()) return;
+        if (isFinishing() || isDestroyed() || webView == null) return;
         new AlertDialog.Builder(this)
                 .setTitle("Доступно обновление " + version)
                 .setMessage((notes.isEmpty() ? "" : notes + "\n\n") + "Обновление загрузится из репозитория CNC-BOOK.")
@@ -143,9 +165,10 @@ public class MainActivity extends Activity {
     }
 
     private void downloadUpdate(final String version) {
+        if (!DOWNLOADING.compareAndSet(false, true)) return;
         Toast.makeText(this, "Загрузка обновления…", Toast.LENGTH_SHORT).show();
         executor.execute(() -> {
-            File tmp = new File(getFilesDir(), "site-update-tmp");
+            File tmp = new File(updateRoot(), version + ".tmp");
             try {
                 deleteRecursively(tmp);
                 if (!tmp.mkdirs()) throw new Exception("Не удалось создать временную папку");
@@ -159,26 +182,40 @@ public class MainActivity extends Activity {
                 if (!index.contains("<html") || !index.contains("app.js")) throw new Exception("index.html повреждён");
                 writeFile(new File(tmp, ".complete"), ("{\"version\":\"" + version + "\"}").getBytes("UTF-8"));
 
-                File dest = updateDir();
-                File backup = new File(getFilesDir(), "site-update-bak");
-                deleteRecursively(backup);
-                if (dest.exists() && !dest.renameTo(backup)) throw new Exception("Не удалось заменить обновление");
-                if (!tmp.renameTo(dest)) {
-                    if (backup.exists()) backup.renameTo(dest);
-                    throw new Exception("Не удалось установить обновление");
+                // Указатель версии меняется только после полной и успешной записи.
+                File dest = versionDir(version);
+                deleteRecursively(dest);
+                if (!tmp.renameTo(dest)) throw new Exception("Не удалось установить обновление");
+                if (!prefs().edit().putString(KEY_VERSION, version).commit()) {
+                    throw new Exception("Не удалось сохранить номер версии");
                 }
-                deleteRecursively(backup);
-                prefs().edit().putString(KEY_VERSION, version).apply();
+                cleanupOldVersions(version);
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     Toast.makeText(this, "CNC-BOOK обновлён до версии " + version, Toast.LENGTH_LONG).show();
                     loadSite();
                 });
             } catch (Exception e) {
                 deleteRecursively(tmp);
-                final String message = String.valueOf(e.getMessage());
-                runOnUiThread(() -> Toast.makeText(this, "Не удалось обновить: " + message, Toast.LENGTH_LONG).show());
+                final String message = String.valueOf(e);
+                Log.w(TAG, "Обновление не установлено: " + message);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, "Не удалось обновить: " + message, Toast.LENGTH_LONG).show();
+                    }
+                });
+            } finally {
+                DOWNLOADING.set(false);
             }
         });
+    }
+
+    private void cleanupOldVersions(String keep) {
+        File[] children = updateRoot().listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (!child.getName().equals(keep)) deleteRecursively(child);
+        }
     }
 
     private static byte[] fetchBytes(String url) throws Exception {
@@ -189,17 +226,21 @@ public class MainActivity extends Activity {
         conn.setRequestProperty("User-Agent", "CNC-BOOK-updater");
         try {
             int code = conn.getResponseCode();
-            if (code != 200) throw new Exception("HTTP " + code + ": " + url);
-            InputStream in = conn.getInputStream();
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
-                if (out.size() > MAX_FILE_SIZE) throw new Exception("Файл слишком большой: " + url);
+            URL finalUrl = conn.getURL();
+            if (!"https".equals(finalUrl.getProtocol()) || !UPDATE_HOST.equals(finalUrl.getHost())) {
+                throw new Exception("Недопустимый адрес: " + finalUrl);
             }
-            in.close();
-            return out.toByteArray();
+            if (code != 200) throw new Exception("HTTP " + code + ": " + url);
+            try (InputStream in = conn.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    out.write(buffer, 0, read);
+                    if (out.size() > MAX_FILE_SIZE) throw new Exception("Файл слишком большой: " + url);
+                }
+                return out.toByteArray();
+            }
         } finally {
             conn.disconnect();
         }
@@ -210,24 +251,18 @@ public class MainActivity extends Activity {
     }
 
     private static void writeFile(File file, byte[] data) throws Exception {
-        FileOutputStream out = new FileOutputStream(file);
-        try {
+        try (FileOutputStream out = new FileOutputStream(file)) {
             out.write(data);
-        } finally {
-            out.close();
         }
     }
 
     private static byte[] readAll(File file) throws Exception {
-        java.io.FileInputStream in = new java.io.FileInputStream(file);
-        try {
+        try (FileInputStream in = new FileInputStream(file)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
             int read;
             while ((read = in.read(buffer)) > 0) out.write(buffer, 0, read);
             return out.toByteArray();
-        } finally {
-            in.close();
         }
     }
 
@@ -241,15 +276,37 @@ public class MainActivity extends Activity {
     }
 
     private static int compareVersions(String a, String b) {
-        String[] pa = String.valueOf(a == null ? "" : a).replaceAll("^v", "").split("[.-]");
-        String[] pb = String.valueOf(b == null ? "" : b).replaceAll("^v", "").split("[.-]");
+        int[] pa = numericCore(a);
+        int[] pb = numericCore(b);
+        String preA = prerelease(a);
+        String preB = prerelease(b);
         int length = Math.max(pa.length, pb.length);
         for (int i = 0; i < length; i++) {
-            int x = i < pa.length ? parseIntSafe(pa[i]) : 0;
-            int y = i < pb.length ? parseIntSafe(pb[i]) : 0;
+            int x = i < pa.length ? pa[i] : 0;
+            int y = i < pb.length ? pb[i] : 0;
             if (x != y) return x > y ? 1 : -1;
         }
+        // Предрелиз (2.0.6-beta) ниже релиза (2.0.6).
+        if (!preA.isEmpty() && preB.isEmpty()) return -1;
+        if (preA.isEmpty() && !preB.isEmpty()) return 1;
+        if (!preA.equals(preB)) return preA.compareTo(preB) > 0 ? 1 : -1;
         return 0;
+    }
+
+    private static String[] versionParts(String value) {
+        return String.valueOf(value == null ? "" : value).trim().replaceAll("^v", "").split("\\+")[0].split("-", 2);
+    }
+
+    private static int[] numericCore(String value) {
+        String[] parts = versionParts(value)[0].split("\\.");
+        int[] nums = new int[parts.length];
+        for (int i = 0; i < parts.length; i++) nums[i] = parseIntSafe(parts[i]);
+        return nums;
+    }
+
+    private static String prerelease(String value) {
+        String[] parts = versionParts(value);
+        return parts.length > 1 ? parts[1] : "";
     }
 
     private static int parseIntSafe(String value) {
@@ -268,7 +325,16 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (executor != null) executor.shutdownNow();
+        if (executor != null) {
+            executor.shutdownNow();
+            executor = null;
+        }
+        if (webView != null) {
+            webView.loadUrl("about:blank");
+            webView.setWebViewClient(null);
+            webView.destroy();
+            webView = null;
+        }
         super.onDestroy();
     }
 }
