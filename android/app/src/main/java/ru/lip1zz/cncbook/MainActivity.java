@@ -110,7 +110,9 @@ public class MainActivity extends Activity {
 
     private String activeVersion() {
         String saved = prefs().getString(KEY_VERSION, "");
-        return isVersionReady(saved) ? saved : null;
+        // Обновлённый сайт используем, только если он новее установленного приложения.
+        if (isVersionReady(saved) && compareVersions(saved, installedVersion()) > 0) return saved;
+        return null;
     }
 
     private void loadSite() {

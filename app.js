@@ -1,6 +1,8 @@
 // CNC-BOOK — логика приложения
 import { D, params, programExamples, turningData, toolingData, toleranceData, errorsDB, controllersDB } from './data.js';
-import { CALCS } from './calc.js';
+// Калькуляторы вынесены в calc.js и подгружаются отдельно: при сбое загрузки
+// остальной справочник продолжает работать, а вкладка покажет сообщение.
+let CALCS = [];
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -639,6 +641,10 @@ function calcFieldMarkup(field) {
 }
 
 function renderCalculators() {
+  if (!CALCS.length) {
+    calcContainer.innerHTML = '<p class="empty">Калькуляторы не загрузились. Переустанови приложение или открой сайт с интернетом.</p>';
+    return;
+  }
   const groups = Array.from(new Set(CALCS.map((c) => c.group)));
   calcContainer.innerHTML = groups.map((group) => `<section class="calc-group" aria-label="${esc(group)}">
       <h3 class="calc-group-title">${esc(group)}</h3>
@@ -1006,7 +1012,15 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 }
 
 // ===== Инициализация =====
-renderCalculators();
+async function loadCalculators() {
+  try {
+    ({ CALCS } = await import('./calc.js'));
+  } catch (e) {
+    console.warn('calc.js не загружен:', e);
+  }
+  renderCalculators();
+}
+loadCalculators();
 applyLayout();
 switchSection('codes');
 

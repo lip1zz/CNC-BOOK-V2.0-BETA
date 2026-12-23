@@ -22,9 +22,12 @@ function readMarker() {
   }
 }
 
-// Обновление считается установленным, только если на месте все файлы сайта.
+// Обновление считается установленным, только если на месте все файлы сайта
+// и его версия новее установленного приложения (иначе встроенный сайт свежее).
 function updateReady() {
-  return updater.isUpdateComplete(updatedSiteDir());
+  if (!updater.isUpdateComplete(updatedSiteDir())) return false;
+  const marker = readMarker();
+  return Boolean(marker && marker.version && updater.compareVersions(marker.version, app.getVersion()) > 0);
 }
 
 function readInstalledVersion() {
