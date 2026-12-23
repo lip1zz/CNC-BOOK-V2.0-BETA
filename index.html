@@ -1,7 +1,14 @@
 <!doctype html>
-<html lang="ru" data-theme="dark" data-layout="mobile">
+<html lang="ru" data-theme="dark" data-layout="mobile" data-festive="off">
 <head>
   <meta charset="utf-8">
+  <script>
+    // Новогодняя тема до первой отрисовки, чтобы не было скачка макета.
+    try {
+      var festive = localStorage.getItem('cnc-book-festive');
+      document.documentElement.dataset.festive = (festive === '1' || (festive === null && new Date().getMonth() === 11)) ? 'on' : 'off';
+    } catch (e) { document.documentElement.dataset.festive = 'off'; }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CNC-BOOK — Справочник программиста ЧПУ</title>
   <meta name="description" content="Карманный справочник по программированию станков с ЧПУ: команды, циклы, примеры управляющих программ, инженерные расчёты, база ошибок и стойки.">
@@ -16,7 +23,12 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <canvas id="snow" class="snow" aria-hidden="true"></canvas>
   <a class="skip-link" href="#main">К содержанию</a>
+
+  <div id="garlandLayer" class="garland-layer" aria-hidden="true">
+    <svg id="garland" class="garland" focusable="false"></svg>
+  </div>
 
   <header class="topbar">
     <div class="brand">
@@ -27,6 +39,7 @@
       </div>
     </div>
     <div class="top-actions">
+      <button id="festiveBtn" class="btn ghost" type="button" aria-pressed="false" aria-label="Новогодняя тема" title="Новогодняя тема">🎄</button>
       <button id="themeBtn" class="btn ghost" type="button" aria-label="Включить светлую тему">Светлая тема</button>
       <button id="installBtn" class="btn primary" type="button">На экран +</button>
     </div>

@@ -995,3 +995,72 @@ td.empty {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== Новогодняя тема: гирлянда и снег позади интерфейса ===== */
+.snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+html[data-festive="off"] .snow,
+html[data-festive="off"] .garland-layer {
+  display: none;
+}
+
+.garland-layer {
+  position: relative;
+  z-index: 1;
+  height: 44px;
+  pointer-events: none;
+}
+
+.garland {
+  display: block;
+  width: 100%;
+  height: 44px;
+  overflow: visible;
+}
+
+.garland .wire {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.garland .bulb {
+  color: #ff5b5b;
+  animation: bulb-glow 6s linear infinite;
+}
+
+.garland .bulb circle {
+  fill: currentColor;
+  filter: drop-shadow(0 0 3px currentColor);
+}
+
+.garland .bulb-cap {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+@keyframes bulb-glow {
+  0% { color: #ff5b5b; }
+  20% { color: #ffd23f; }
+  40% { color: #63e6a2; }
+  60% { color: #5bb8ff; }
+  80% { color: #c77dff; }
+  100% { color: #ff5b5b; }
+}
+
+/* Контент выше снега, чтобы он не мешал чтению. */
+.topbar, .hero, #iosHelp, .main-tabs, .wrap, .footer {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garland .bulb { animation: none; }
+}

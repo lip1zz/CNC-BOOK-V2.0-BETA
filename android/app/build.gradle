@@ -1,4 +1,4 @@
-plugins { id 'com.android.application' }
+﻿plugins { id 'com.android.application' }
 
 android {
     namespace 'ru.lip1zz.cncbook'
@@ -8,11 +8,12 @@ android {
         applicationId 'ru.lip1zz.cncbook'
         minSdk 23
         targetSdk 35
-        versionCode 22
-        versionName '2.0.2'
+        versionCode 23
+        versionName '2.0.3'
     }
 }
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.12.1'
 }
+

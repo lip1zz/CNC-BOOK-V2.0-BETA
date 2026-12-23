@@ -986,3 +986,181 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 renderCalculators();
 applyLayout();
 switchSection('codes');
+
+// ===== Новогодняя тема =====
+const FESTIVE_KEY = 'cnc-book-festive';
+const festiveBtn = $('#festiveBtn');
+const garlandSvg = $('#garland');
+const garlandLayer = $('#garlandLayer');
+const snowCanvas = $('#snow');
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+let festiveOn = false;
+let stopSnow = null;
+
+function readFestive() {
+  try {
+    const saved = localStorage.getItem(FESTIVE_KEY);
+    if (saved === '0' || saved === '1') return saved === '1';
+  } catch (e) { /* приватный режим */ }
+  return new Date().getMonth() === 11; // в декабре включаем по умолчанию
+}
+
+function drawGarland() {
+  if (!garlandSvg) return;
+  if (!festiveOn) {
+    garlandSvg.innerHTML = '';
+    return;
+  }
+  const width = Math.max(320, (garlandLayer && garlandLayer.clientWidth) || window.innerWidth);
+  const height = 44;
+  garlandSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  garlandSvg.setAttribute('width', String(width));
+  garlandSvg.setAttribute('height', String(height));
+
+  const scallops = Math.max(2, Math.round(width / 240));
+  const segWidth = width / scallops;
+  const sag = 14;
+  let wire = 'M0 6';
+  for (let i = 0; i < scallops; i += 1) {
+    wire += ` Q ${(i * segWidth + segWidth / 2).toFixed(1)} ${6 + sag * 2} ${((i + 1) * segWidth).toFixed(1)} 6`;
+  }
+
+  const bulbs = [];
+  const count = Math.max(6, Math.round(width / 52));
+  for (let k = 0; k < count; k += 1) {
+    const x = ((k + 0.5) / count) * width;
+    const seg = Math.min(scallops - 1, Math.floor(x / segWidth));
+    const t = (x - seg * segWidth) / segWidth;
+    const wireY = 6 + 4 * sag * t * (1 - t);
+    const y = wireY + 7;
+    const delay = (k * 0.45) % 6;
+    bulbs.push(`<g class="bulb" style="animation-delay:${delay ? '-' + delay.toFixed(2) : '0'}s"><line class="bulb-cap" x1="${x.toFixed(1)}" y1="${(wireY + 1).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 4).toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/></g>`);
+  }
+
+  garlandSvg.innerHTML = `<path class="wire" d="${wire}"/>${bulbs.join('')}`;
+}
+
+function startSnow() {
+  const ctx = snowCanvas && snowCanvas.getContext('2d');
+  if (!ctx) return null;
+
+  let frame = 0;
+  let flakes = [];
+  let width = 0;
+  let height = 0;
+  let resizeTimer = 0;
+
+  const newFlake = (anywhere) => {
+    const r = 0.8 + Math.random() * 2.2;
+    const alpha = 0.25 + Math.random() * 0.5;
+    // Строки цвета считаются один раз на снежинку, а не каждый кадр.
+    return {
+      x: Math.random() * width,
+      y: anywhere ? Math.random() * height : -12,
+      r,
+      vy: 0.25 + r * 0.22,
+      vx: (Math.random() - 0.5) * 0.35,
+      phase: Math.random() * Math.PI * 2,
+      dark: `rgba(220,235,255,${alpha.toFixed(3)})`,
+      light: `rgba(70,110,150,${(alpha * 0.7).toFixed(3)})`
+    };
+  };
+
+  const applySize = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const nextWidth = snowCanvas.clientWidth || window.innerWidth;
+    const nextHeight = snowCanvas.clientHeight || window.innerHeight;
+    const widthChanged = nextWidth !== width;
+    width = nextWidth;
+    height = nextHeight;
+    snowCanvas.width = Math.round(width * dpr);
+    snowCanvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.max(30, Math.min(150, Math.round((width * height) / 16000)));
+    if (widthChanged || !flakes.length) flakes = Array.from({ length: count }, () => newFlake(true));
+    else {
+      while (flakes.length < count) flakes.push(newFlake(true));
+      if (flakes.length > count) flakes.length = count;
+    }
+  };
+
+  const onResize = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(applySize, 150);
+  };
+
+  const clearCanvas = () => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+    ctx.restore();
+  };
+
+  const tick = () => {
+    clearCanvas();
+    const light = document.documentElement.dataset.theme === 'light';
+    const now = performance.now() / 1000;
+    for (let i = 0; i < flakes.length; i += 1) {
+      const f = flakes[i];
+      f.y += f.vy;
+      f.x += f.vx + Math.sin(now + f.phase) * 0.25;
+      if (f.y - f.r > height) flakes[i] = newFlake(false);
+      if (f.x < -12) f.x = width + 12;
+      else if (f.x > width + 12) f.x = -12;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = light ? f.light : f.dark;
+      ctx.fill();
+    }
+    frame = requestAnimationFrame(tick);
+  };
+
+  const onVisibility = () => {
+    cancelAnimationFrame(frame);
+    if (!document.hidden) frame = requestAnimationFrame(tick);
+  };
+
+  applySize();
+  window.addEventListener('resize', onResize);
+  document.addEventListener('visibilitychange', onVisibility);
+  frame = requestAnimationFrame(tick);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(resizeTimer);
+    window.removeEventListener('resize', onResize);
+    document.removeEventListener('visibilitychange', onVisibility);
+    clearCanvas();
+  };
+}
+
+function applyFestive(on, save) {
+  festiveOn = on;
+  document.documentElement.dataset.festive = on ? 'on' : 'off';
+  if (festiveBtn) festiveBtn.setAttribute('aria-pressed', String(on));
+  if (save) {
+    try { localStorage.setItem(FESTIVE_KEY, on ? '1' : '0'); } catch (e) { /* приватный режим */ }
+  }
+  drawGarland();
+  if (stopSnow) {
+    stopSnow();
+    stopSnow = null;
+  }
+  if (on && !reducedMotionQuery.matches) stopSnow = startSnow();
+}
+
+// resize может срабатывать десятки раз в секунду: гирлянду перестраиваем не чаще кадра.
+let garlandFrame = 0;
+function scheduleGarland() {
+  if (garlandFrame) return;
+  garlandFrame = requestAnimationFrame(() => {
+    garlandFrame = 0;
+    drawGarland();
+  });
+}
+
+if (festiveBtn) festiveBtn.addEventListener('click', () => applyFestive(!festiveOn, true));
+window.addEventListener('resize', scheduleGarland);
+if (reducedMotionQuery.addEventListener) reducedMotionQuery.addEventListener('change', () => applyFestive(festiveOn, false));
+else if (reducedMotionQuery.addListener) reducedMotionQuery.addListener(() => applyFestive(festiveOn, false));
+applyFestive(readFestive(), false);
