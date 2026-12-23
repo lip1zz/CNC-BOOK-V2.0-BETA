@@ -671,6 +671,12 @@ details.card[open] .chev {
   font-size: 0.86rem;
 }
 
+.tool-name-ru {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.85em;
+}
+
 .info-card h4 {
   margin: 0 0 6px;
   font-size: 0.95rem;

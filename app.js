@@ -571,7 +571,7 @@ function renderTooling() {
   const groups = toolingData
     .map((g) => ({
       ...g,
-      items: g.items.filter((i) => !q || norm(i.name + ' ' + i.desc).includes(q))
+      items: g.items.filter((i) => !q || norm([i.name, i.desc, i.ru || '', i.descRu || ''].join(' ')).includes(q))
     }))
     .filter((g) => g.items.length);
 
@@ -584,9 +584,9 @@ function renderTooling() {
       <h3 class="tool-group-title">${esc(g.group)} <span class="tool-group-ru">· ${esc(g.groupRu)}</span> <span class="badge">${g.items.length}</span></h3>
       <div class="stack">
         ${g.items.map((i) => `<article class="info-card">
-          <h4>${esc(i.name)}</h4>
+          <h4>${esc(i.name)}${i.ru ? ` <span class="tool-name-ru">${esc(i.ru)}</span>` : ''}</h4>
           ${TOOL_ICONS[i.name] ? `<div class="tool-figure">${TOOL_ICONS[i.name]}</div>` : ''}
-          <p>${esc(i.desc)}</p>
+          <p>${esc(i.descRu || i.desc)}</p>
         </article>`).join('')}
       </div>
     </section>`).join('');
