@@ -1064,3 +1064,33 @@ html[data-festive="off"] .garland-layer {
 @media (prefers-reduced-motion: reduce) {
   .garland .bulb { animation: none; }
 }
+
+/* ===== Допуски и посадки ===== */
+.tol-group + .tol-group {
+  margin-top: 22px;
+}
+
+.tol-group h3 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+
+.tol-table th,
+.tol-table td {
+  white-space: nowrap;
+}
+
+.tol-table tbody tr:hover td {
+  background: var(--panel-2);
+}
+
+.tol-range {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tol-value {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}

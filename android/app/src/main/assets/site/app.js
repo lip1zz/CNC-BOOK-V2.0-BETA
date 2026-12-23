@@ -1,5 +1,5 @@
 // CNC-BOOK — логика приложения
-import { D, params, programExamples, turningData, toolingData, errorsDB, controllersDB } from './data.js';
+import { D, params, programExamples, turningData, toolingData, toleranceData, errorsDB, controllersDB } from './data.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -59,13 +59,14 @@ let cycleGroup = 'all';
 let currentSection = 'codes';
 const openCards = new Set();
 const KNOWN_CONTROLS = ['Fanuc', 'Siemens', 'Haas', 'Syntec', 'Mitsubishi', 'Heidenhain'];
-const SECTIONS = ['codes', 'params', 'examples', 'turning', 'tooling', 'calculators', 'errors', 'controllers', 'notes'];
+const SECTIONS = ['codes', 'params', 'examples', 'turning', 'tooling', 'tolerances', 'calculators', 'errors', 'controllers', 'notes'];
 const PLACEHOLDERS = {
   codes: 'Поиск: G71, M08, CYCLE81…',
   params: 'Поиск по адресу или назначению…',
   examples: 'Поиск по примерам УП…',
   turning: 'Поиск по токарной обработке…',
   tooling: 'Поиск по резцам и фрезам (EN)…',
+  tolerances: 'Поиск по размеру или отклонению…',
   errors: 'Поиск по коду, причине или симптому…',
   controllers: 'Поиск по стойке…',
   notes: 'Поиск по правилам…'
@@ -85,6 +86,7 @@ const paramRows = $('#paramRows');
 const examplesCards = $('#examplesCards');
 const turningCards = $('#turningCards');
 const toolingCards = $('#toolingCards');
+const toleranceCards = $('#toleranceCards');
 const calcContainer = $('#calcContainer');
 const errorsCards = $('#errorsCards');
 const controllersCards = $('#controllersCards');
@@ -592,6 +594,42 @@ function renderTooling() {
     </section>`).join('');
 }
 
+// ===== Допуски и посадки =====
+function renderTolerances() {
+  // Приводим запрос и данные к одному виду: дефис/минус и пробелы вокруг «/».
+  const tidy = (s) => norm(s).replace(/[–−]/g, '-').replace(/\s*\/\s*/g, '/');
+  const q = tidy(search.value);
+  const groups = toleranceData.map((t) => ({
+    ...t,
+    rows: t.rows.filter((row) => !q || tidy(row.join(' ')).includes(q) || norm(t.title).includes(q))
+  }));
+
+  if (!groups.some((g) => g.rows.length)) {
+    toleranceCards.innerHTML = '<p class="empty">Ничего не найдено. Измени запрос.</p>';
+    return;
+  }
+
+  toleranceCards.innerHTML = groups.map((t) => {
+    const body = t.rows.length
+      ? t.rows.map(([range, ...values]) => `<tr>
+          <td class="tol-range">${esc(range)}</td>
+          ${values.map((v) => `<td class="tol-value">${esc(String(v).replace('/', ' / '))}</td>`).join('')}
+        </tr>`).join('')
+      : `<tr><td colspan="${t.columns.length + 1}" class="empty">Ничего не найдено. Измени запрос.</td></tr>`;
+    return `<section class="tol-group" aria-label="${esc(t.title)}">
+      <h3>${esc(t.title)}</h3>
+      <p class="hint">${esc(t.note)}</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Таблица: ${esc(t.title)}">
+        <table class="tol-table">
+          <caption class="sr-only">${esc(t.title)}: предельные отклонения по ISO 286, мм</caption>
+          <thead><tr><th scope="col">Размер, мм</th>${t.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>
+    </section>`;
+  }).join('');
+}
+
 // ===== Калькуляторы =====
 const CALCS = [
   {
@@ -803,6 +841,7 @@ function renderActive() {
   else if (currentSection === 'examples') renderExamples();
   else if (currentSection === 'turning') renderTurning();
   else if (currentSection === 'tooling') renderTooling();
+  else if (currentSection === 'tolerances') renderTolerances();
   else if (currentSection === 'errors') renderErrors();
   else if (currentSection === 'controllers') renderControllers();
   else if (currentSection === 'notes') renderNotes();

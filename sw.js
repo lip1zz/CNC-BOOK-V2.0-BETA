@@ -1,7 +1,7 @@
 // CNC-BOOK — Service Worker.
 // При изменении файлов увеличивай версию CACHE_NAME.
 const CACHE_PREFIX = 'cnc-book-';
-const CACHE_NAME = `${CACHE_PREFIX}v13`;
+const CACHE_NAME = `${CACHE_PREFIX}v14`;
 const ASSETS = [
   './',
   './index.html',
@@ -91,4 +91,5 @@ async function staleWhileRevalidate(req, event) {
   if (fresh) return fresh;
   return new Response('', { status: 504, statusText: 'Offline' });
 }
+
 
