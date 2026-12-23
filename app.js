@@ -5,6 +5,20 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, digits = 0) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+// Поиск без учёта регистра и различий ё/е («жесткое» найдёт «жёсткое»).
+const norm = (v) => String(v ?? '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+// Запись вида «G54–G59» находится по любому номеру из диапазона (G55, G57…).
+function codeMatches(code, q) {
+  const c = String(code).toLowerCase();
+  if (c.includes(q)) return true;
+  const m = q.match(/^([gm])(\d+(?:\.\d+)?)$/);
+  const r = String(code).match(/^([GM])(\d+)\s*[–-]\s*(?:[GM])?(\d+)$/);
+  if (m && r && m[1].toUpperCase() === r[1]) {
+    const n = parseFloat(m[2]);
+    return n >= parseInt(r[2], 10) && n <= parseInt(r[3], 10);
+  }
+  return false;
+}
 
 // ===== Тема =====
 const themeBtn = $('#themeBtn');
@@ -21,6 +35,8 @@ function applyTheme(theme) {
   document.documentElement.style.colorScheme = t;
   themeBtn.textContent = t === 'dark' ? 'Светлая тема' : 'Тёмная тема';
   themeBtn.setAttribute('aria-label', t === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#101722' : '#f2f5f8');
 }
 
 applyTheme(readStoredTheme() || (mqLight.matches ? 'light' : 'dark'));
@@ -154,7 +170,7 @@ function cardMarkup(x) {
 
 function renderCodes() {
   syncOpen(cards, 'code:');
-  const q = search.value.trim().toLowerCase();
+  const q = norm(search.value);
   const isCycleView = kind === 'CYCLE';
   cyclePanel.classList.toggle('hide', !isCycleView);
 
@@ -162,8 +178,8 @@ function renderCodes() {
     const isCycle = x.code.startsWith('CYCLE');
     const kindMatch = kind === 'all' || (kind === 'CYCLE' ? isCycle : x.code.startsWith(kind) && !isCycle);
     const groupMatch = !isCycle || !isCycleView || cycleGroup === 'all' || x.group === cycleGroup;
-    const haystack = [x.code, x.name, x.params, x.example, x.type, x.controls, x.warning, x.group || ''].join(' ').toLowerCase();
-    return kindMatch && groupMatch && matchesMachine(x) && matchesControl(x) && (!q || haystack.includes(q));
+    const haystack = norm([x.code, x.name, x.params, x.example, x.type, x.controls, x.warning, x.group || ''].join(' '));
+    return kindMatch && groupMatch && matchesMachine(x) && matchesControl(x) && (!q || codeMatches(x.code, q) || haystack.includes(q));
   });
 
   countEl.textContent = `${arr.length} ${plural(arr.length, isCycleView ? ['цикл', 'цикла', 'циклов'] : ['команда', 'команды', 'команд'])}`;
@@ -189,8 +205,8 @@ function renderCodes() {
 
 // ===== Параметры =====
 function renderParams() {
-  const q = search.value.trim().toLowerCase();
-  const rows = params.filter((p) => !q || p.join(' ').toLowerCase().includes(q));
+  const q = norm(search.value);
+  const rows = params.filter((p) => !q || norm(p.join(' ')).includes(q));
   if (!rows.length) {
     paramRows.innerHTML = '<tr><td colspan="4" class="empty">Параметры не найдены. Измени запрос.</td></tr>';
     return;
@@ -206,10 +222,10 @@ function renderParams() {
 // ===== Примеры УП =====
 function renderExamples() {
   syncOpen(examplesCards, 'ex:');
-  const q = search.value.trim().toLowerCase();
+  const q = norm(search.value);
   const filtered = programExamples.filter((ex) => {
     if (!q) return true;
-    const haystack = [ex.title, ex.control, ex.code, ex.warning, ...ex.explanation.map((e) => e.desc)].join(' ').toLowerCase();
+    const haystack = norm([ex.title, ex.control, ex.code, ex.warning, ...ex.explanation.map((e) => e.line + ' ' + e.desc)].join(' '));
     return haystack.includes(q);
   });
 
@@ -283,11 +299,11 @@ examplesCards.addEventListener('click', async (event) => {
 
 // ===== Токарная обработка =====
 function renderTurning() {
-  const q = search.value.trim().toLowerCase();
+  const q = norm(search.value);
   const list = turningData.filter((t) => {
     if (!q) return true;
     const plain = String(t.content).replace(/<[^>]+>/g, ' ');
-    return [t.title, t.control || '', plain, t.warning || ''].join(' ').toLowerCase().includes(q);
+    return norm([t.title, t.control || '', plain, t.warning || ''].join(' ')).includes(q);
   });
 
   if (!list.length) {
@@ -435,10 +451,10 @@ calcContainer.addEventListener('click', (event) => {
 // ===== Ошибки =====
 function renderErrors() {
   syncOpen(errorsCards, 'err:');
-  const q = search.value.trim().toLowerCase();
+  const q = norm(search.value);
   const list = errorsDB.filter((e) => {
     if (!q) return true;
-    return [e.code, e.title, e.cause, e.symptoms, e.solution, e.warning].join(' ').toLowerCase().includes(q);
+    return norm([e.code, e.title, e.cause, e.symptoms, e.solution, e.warning].join(' ')).includes(q);
   });
 
   if (!list.length) {
@@ -467,10 +483,10 @@ function renderErrors() {
 // ===== Стойки =====
 function renderControllers() {
   syncOpen(controllersCards, 'ctrl:');
-  const q = search.value.trim().toLowerCase();
+  const q = norm(search.value);
   const list = controllersDB.filter((c) => {
     if (!q) return true;
-    return [c.name, c.features, c.syntax, c.differences, c.warning || ''].join(' ').toLowerCase().includes(q);
+    return norm([c.name, c.features, c.syntax, c.differences, c.warning || ''].join(' ')).includes(q);
   });
 
   if (!list.length) {
@@ -497,10 +513,10 @@ function renderControllers() {
 
 // ===== Важно знать =====
 function renderNotes() {
-  const q = search.value.trim().toLowerCase();
+  const q = norm(search.value);
   let visible = 0;
   $$('[data-note]', notesView).forEach((el) => {
-    const match = !q || (el.dataset.search || '').toLowerCase().includes(q);
+    const match = !q || norm(el.dataset.search || '').includes(q) || norm(el.textContent).includes(q);
     el.hidden = !match;
     if (match) visible += 1;
   });
