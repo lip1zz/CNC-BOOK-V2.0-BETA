@@ -360,6 +360,76 @@ export const programExamples = [
       { line: 'N100 M30', desc: 'Конец программы.' }
     ],
     warning: 'Порядок и число аргументов CYCLE81/CYCLE82 зависят от версии ПО 840D. Циклы SINUMERIK модальные — отменяй их командой MCALL, иначе следующий кадр с координатами снова запустит цикл.'
+  },
+  {
+    title: "Фрезерование плоскости торцевой фрезой",
+    control: "Fanuc / Haas / Syntec",
+    code: "O1100\nG21 G17 G90 G40 G49 G80\nG54\nT01 M06\nS1800 M03\nG00 X-5 Y-5\nG43 H01 Z50\nM08\nG00 Z2\nG01 Z0 F150\nG01 X105 F450\nG01 Y25\nG01 X-5\nG01 Y55\nG01 X105\nG00 Z50\nM09\nM05\nM30",
+    explanation: [{"line": "O1100", "desc": "Номер программы."}, {"line": "G21 G17 G90 G40 G49 G80", "desc": "Метрическая система, плоскость XY, абсолютные координаты; отмена старых коррекций и циклов."}, {"line": "G54", "desc": "Выбор рабочего нуля."}, {"line": "T01 M06", "desc": "Вызов инструмента и смена."}, {"line": "S1800 M03", "desc": "Задание оборотов и пуск шпинделя."}, {"line": "G00 X-5 Y-5", "desc": "Подвод к началу прохода."}, {"line": "G43 H01 Z50", "desc": "Коррекция длины и безопасная высота."}, {"line": "M08", "desc": "Включение СОЖ."}, {"line": "G00 Z2", "desc": "Подвод над поверхностью."}, {"line": "G01 Z0 F150", "desc": "Выход на плоскость обработки."}, {"line": "G01 X105 F450", "desc": "Первый проход по X."}, {"line": "G01 Y25", "desc": "Смещение на следующую полосу."}, {"line": "G01 X-5", "desc": "Обратный проход."}, {"line": "G01 Y55", "desc": "Следующий шаг по Y."}, {"line": "G01 X105", "desc": "Завершающий проход."}, {"line": "G00 Z50", "desc": "Отвод по Z."}, {"line": "M09", "desc": "Отключение СОЖ."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Учебная схема. Ширину перекрытия, Z0, диаметр фрезы, вылет инструмента и безопасные высоты рассчитывают под конкретную деталь и оснастку. Проверить графику и пробный запуск."
+  },
+  {
+    title: "Фрезерование прямоугольного кармана послойно",
+    control: "Fanuc / Haas / Syntec",
+    code: "O1101\nG21 G17 G90 G40 G49 G80\nG54\nT02 M06\nS2500 M03\nG00 X10 Y10\nG43 H02 Z50\nM08\nG00 Z5\nG01 Z-2 F100\nG01 X40 F300\nG01 Y30\nG01 X10\nG01 Y10\nG00 Z5\nG01 Z-4 F100\nG01 X40 F300\nG01 Y30\nG01 X10\nG01 Y10\nG00 Z50\nM09\nM05\nM30",
+    explanation: [{"line": "O1101", "desc": "Номер программы."}, {"line": "G21 G17 G90 G40 G49 G80", "desc": "Начальная безопасная модальная строка."}, {"line": "G54", "desc": "Выбор нуля детали."}, {"line": "T02 M06", "desc": "Вызов инструмента."}, {"line": "S2500 M03", "desc": "Пуск шпинделя."}, {"line": "G00 X10 Y10", "desc": "Подвод к условной точке кармана."}, {"line": "G43 H02 Z50", "desc": "Коррекция длины."}, {"line": "M08", "desc": "СОЖ включена."}, {"line": "G00 Z5", "desc": "Подвод к поверхности."}, {"line": "G01 Z-2 F100", "desc": "Первый слой на глубину 2 мм."}, {"line": "G01 X40 F300", "desc": "Первая сторона."}, {"line": "G01 Y30", "desc": "Вторая сторона."}, {"line": "G01 X10", "desc": "Третья сторона."}, {"line": "G01 Y10", "desc": "Замыкание траектории."}, {"line": "G00 Z5", "desc": "Отвод на промежуточную высоту."}, {"line": "G01 Z-4 F100", "desc": "Второй слой до Z-4."}, {"line": "G01 X40 F300", "desc": "Повторный проход."}, {"line": "G01 Y30", "desc": "Вторая сторона второго слоя."}, {"line": "G01 X10", "desc": "Третья сторона второго слоя."}, {"line": "G01 Y10", "desc": "Замыкание траектории."}, {"line": "G00 Z50", "desc": "Отвод в безопасную зону."}, {"line": "M09", "desc": "Отключение СОЖ."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Упрощённая траектория без расчёта радиуса фрезы и чистового припуска. Нужны расчёт захода, проверка диаметра инструмента, углов кармана и остаточного материала. Не запускать без симуляции."
+  },
+  {
+    title: "Сверление четырёх отверстий циклом G81",
+    control: "Fanuc / Haas / Syntec",
+    code: "O1102\nG21 G17 G90 G40 G49 G80\nG54\nT03 M06\nS1200 M03\nG00 X20 Y20\nG43 H03 Z50\nM08\nG99 G81 X20 Y20 Z-12 R2 F100\nX60 Y20\nX60 Y50\nX20 Y50\nG80\nG00 Z50\nM09\nM05\nM30",
+    explanation: [{"line": "O1102", "desc": "Номер программы."}, {"line": "G21 G17 G90 G40 G49 G80", "desc": "Сброс потенциально активных режимов."}, {"line": "G54", "desc": "Выбор нуля детали."}, {"line": "T03 M06", "desc": "Вызов сверла."}, {"line": "S1200 M03", "desc": "Обороты и направление шпинделя."}, {"line": "G00 X20 Y20", "desc": "Позиционирование над первым отверстием."}, {"line": "G43 H03 Z50", "desc": "Коррекция длины и безопасная высота."}, {"line": "M08", "desc": "Включение СОЖ."}, {"line": "G99 G81 X20 Y20 Z-12 R2 F100", "desc": "Цикл сверления: глубина Z-12, плоскость R2, подача F100."}, {"line": "X60 Y20", "desc": "Второе отверстие."}, {"line": "X60 Y50", "desc": "Третье отверстие."}, {"line": "X20 Y50", "desc": "Четвёртое отверстие."}, {"line": "G80", "desc": "Отмена модального цикла."}, {"line": "G00 Z50", "desc": "Отвод по Z."}, {"line": "M09", "desc": "Отключение СОЖ."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "G98/G99 и единицы подачи в циклах зависят от стойки и режима. Убедись, что R выше заготовки и прижимов; проверь глубину, длину сверла и выход стружки."
+  },
+  {
+    title: "Нарезание резьбы метчиком циклом G84",
+    control: "Fanuc / Haas",
+    code: "O1103\nG21 G17 G90 G40 G49 G80\nG54\nT04 M06\nS400 M03\nG00 X30 Y30\nG43 H04 Z50\nM08\nG98 G84 X30 Y30 Z-15 R3 F0.8\nG80\nG00 Z50\nM09\nM05\nM30",
+    explanation: [{"line": "O1103", "desc": "Номер программы."}, {"line": "G21 G17 G90 G40 G49 G80", "desc": "Начальные режимы и отмена старых циклов."}, {"line": "G54", "desc": "Выбор рабочего нуля."}, {"line": "T04 M06", "desc": "Вызов метчика."}, {"line": "S400 M03", "desc": "Задание оборотов и вращения."}, {"line": "G00 X30 Y30", "desc": "Позиционирование над отверстием."}, {"line": "G43 H04 Z50", "desc": "Коррекция длины."}, {"line": "M08", "desc": "Включение СОЖ/смазки."}, {"line": "G98 G84 X30 Y30 Z-15 R3 F0.8", "desc": "Цикл резьбонарезания: глубина, R-плоскость и подача."}, {"line": "G80", "desc": "Отмена цикла."}, {"line": "G00 Z50", "desc": "Отвод."}, {"line": "M09", "desc": "Отключение СОЖ."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "F должно соответствовать шагу резьбы и режиму подачи стойки. Нужны подходящий метчик, синхронный режим или компенсационный патрон. Проверить направление резьбы и параметры цикла по руководству."
+  },
+  {
+    title: "Фрезерование прямого паза",
+    control: "Fanuc / Haas",
+    code: "O1104\nG21 G17 G90 G40 G49 G80\nG54\nT05 M06\nS2200 M03\nG00 X10 Y25\nG43 H05 Z50\nM08\nG00 Z2\nG01 Z-3 F100\nG01 X70 F250\nG00 Z50\nM09\nM05\nM30",
+    explanation: [{"line": "O1104", "desc": "Номер программы."}, {"line": "G21 G17 G90 G40 G49 G80", "desc": "Начальные режимы."}, {"line": "G54", "desc": "Рабочая система координат."}, {"line": "T05 M06", "desc": "Вызов фрезы."}, {"line": "S2200 M03", "desc": "Пуск шпинделя."}, {"line": "G00 X10 Y25", "desc": "Подвод к началу паза."}, {"line": "G43 H05 Z50", "desc": "Коррекция длины."}, {"line": "M08", "desc": "СОЖ включена."}, {"line": "G00 Z2", "desc": "Подвод над поверхностью."}, {"line": "G01 Z-3 F100", "desc": "Врезание на глубину 3 мм."}, {"line": "G01 X70 F250", "desc": "Проход вдоль паза."}, {"line": "G00 Z50", "desc": "Отвод по Z."}, {"line": "M09", "desc": "Отключение СОЖ."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Ширина паза не становится автоматически равной диаметру инструмента при любой траектории. Для более широкого паза нужны дополнительные смещения и проходы. Проверить вылет, зажим и нагрузку."
+  },
+  {
+    title: "Контур прямоугольника без коррекции радиуса",
+    control: "Fanuc / Haas",
+    code: "O1105\nG21 G17 G90 G40 G49 G80\nG54\nT01 M06\nS2000 M03\nG00 X-10 Y0\nG43 H01 Z50\nM08\nG00 Z2\nG01 Z-2 F100\nG01 X0 Y0 F250\nG01 X50 Y0\nG01 X50 Y30\nG01 X0 Y30\nG01 X0 Y0\nG00 Z50\nM09\nM05\nM30",
+    explanation: [{"line": "O1105", "desc": "Номер программы."}, {"line": "G21 G17 G90 G40 G49 G80", "desc": "Сброс режимов."}, {"line": "G54", "desc": "Выбор нуля детали."}, {"line": "T01 M06", "desc": "Вызов инструмента."}, {"line": "S2000 M03", "desc": "Пуск шпинделя."}, {"line": "G00 X-10 Y0", "desc": "Подвод за пределы контура."}, {"line": "G43 H01 Z50", "desc": "Коррекция длины."}, {"line": "M08", "desc": "Включение СОЖ."}, {"line": "G00 Z2", "desc": "Подвод к поверхности."}, {"line": "G01 Z-2 F100", "desc": "Врезание на глубину."}, {"line": "G01 X0 Y0 F250", "desc": "Подход к началу контура."}, {"line": "G01 X50 Y0", "desc": "Первая сторона."}, {"line": "G01 X50 Y30", "desc": "Вторая сторона."}, {"line": "G01 X0 Y30", "desc": "Третья сторона."}, {"line": "G01 X0 Y0", "desc": "Замыкание контура."}, {"line": "G00 Z50", "desc": "Отвод."}, {"line": "M09", "desc": "Отключение СОЖ."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Траектория проходит по заданным координатам центра инструмента. Диаметр фрезы не компенсируется, поэтому размер детали не равен автоматически размеру контура. Для размера нужна CAM-траектория или корректная G41/G42."
+  },
+  {
+    title: "Токарная обработка торца и наружного диаметра",
+    control: "Fanuc / Haas",
+    code: "O2100\nG21 G40 G99\nG50 S1800\nT0101\nG97 S700 M03\nG00 X42 Z2\nG01 Z0 F0.15\nG01 X-0.5\nG00 X42 Z2\nG01 X30 F0.2\nG01 Z-35\nG00 X80 Z80\nM05\nM30",
+    explanation: [{"line": "O2100", "desc": "Номер программы."}, {"line": "G21 G40 G99", "desc": "Метрическая система, отмена коррекции, подача на оборот."}, {"line": "G50 S1800", "desc": "Ограничение максимальных оборотов."}, {"line": "T0101", "desc": "Инструмент и корректор."}, {"line": "G97 S700 M03", "desc": "Постоянные обороты и пуск шпинделя."}, {"line": "G00 X42 Z2", "desc": "Подвод перед торцом."}, {"line": "G01 Z0 F0.15", "desc": "Подход к плоскости торца."}, {"line": "G01 X-0.5", "desc": "Обработка торца к центру."}, {"line": "G00 X42 Z2", "desc": "Отвод перед продольным точением."}, {"line": "G01 X30 F0.2", "desc": "Выход на условный диаметр X30."}, {"line": "G01 Z-35", "desc": "Продольное точение до Z-35."}, {"line": "G00 X80 Z80", "desc": "Отвод в безопасную позицию."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Проверь, задаётся ли X в диаметрах или радиусах. X-0.5 допустим не для всех станков и наладок. Координаты, заготовку, патрон, вылет и безопасный отвод проверить по конкретному станку."
+  },
+  {
+    title: "Токарное точение уступа без цикла G71",
+    control: "Fanuc / Haas",
+    code: "O2101\nG21 G40 G99\nG50 S2200\nT0101\nG96 S160 M03\nG00 X42 Z2\nG01 Z0 F0.2\nG01 X32 F0.15\nG01 Z-20\nG00 X45\nG00 Z2\nG00 X100 Z100\nM05\nM30",
+    explanation: [{"line": "O2101", "desc": "Номер программы."}, {"line": "G21 G40 G99", "desc": "Метрическая система и подача на оборот."}, {"line": "G50 S2200", "desc": "Ограничение оборотов при G96."}, {"line": "T0101", "desc": "Инструмент и корректор."}, {"line": "G96 S160 M03", "desc": "Постоянная скорость резания 160 м/мин."}, {"line": "G00 X42 Z2", "desc": "Подвод к заготовке."}, {"line": "G01 Z0 F0.2", "desc": "Подход к торцу."}, {"line": "G01 X32 F0.15", "desc": "Точение уступа до X32."}, {"line": "G01 Z-20", "desc": "Продольный проход до Z-20."}, {"line": "G00 X45", "desc": "Отвод по X."}, {"line": "G00 Z2", "desc": "Отвод по Z."}, {"line": "G00 X100 Z100", "desc": "Отвод в безопасную точку."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Это один контурный проход, не полноценная черновая стратегия. Значения X/Z/S рассчитываются под заготовку и материал. При G96 обязательно ограничивать обороты G50 и учитывать предел патрона."
+  },
+  {
+    title: "Токарная проточка канавки циклом G75",
+    control: "Fanuc, двухстрочный формат при поддержке",
+    code: "O2102\nG21 G40 G99\nG50 S1600\nT0202\nG97 S600 M03\nG00 X34 Z-18\nG75 R0.3\nG75 X26 Z-18 P1000 Q500 F0.08\nG00 X80 Z80\nM05\nM30",
+    explanation: [{"line": "O2102", "desc": "Номер программы."}, {"line": "G21 G40 G99", "desc": "Метрическая система, отмена коррекции, подача на оборот."}, {"line": "G50 S1600", "desc": "Ограничение оборотов."}, {"line": "T0202", "desc": "Канавочный резец и корректор."}, {"line": "G97 S600 M03", "desc": "Постоянные обороты."}, {"line": "G00 X34 Z-18", "desc": "Подвод к зоне канавки."}, {"line": "G75 R0.3", "desc": "Первый кадр цикла: величина отвода."}, {"line": "G75 X26 Z-18 P1000 Q500 F0.08", "desc": "Второй кадр: конечный X, координата Z, шаг врезания P, параметр Q и подача."}, {"line": "G00 X80 Z80", "desc": "Отвод."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Формат G75 и масштаб P/Q отличаются между стойками и поколениями. Числа демонстрационные: сверить формат с руководством, проверить ширину резца, глубину канавки и удаление стружки."
+  },
+  {
+    title: "Токарное нарезание наружной резьбы циклом G76",
+    control: "Fanuc, двухстрочный формат",
+    code: "O2103\nG21 G40 G99\nG50 S1200\nT0303\nG97 S350 M03\nG00 X22 Z3\nG76 P020060 Q100 R0.05\nG76 X18.2 Z-25 P900 Q250 F1.5\nG00 X80 Z80\nM05\nM30",
+    explanation: [{"line": "O2103", "desc": "Номер программы."}, {"line": "G21 G40 G99", "desc": "Метрическая система, отмена коррекции, подача на оборот."}, {"line": "G50 S1200", "desc": "Ограничение оборотов."}, {"line": "T0303", "desc": "Резьбовой резец и корректор."}, {"line": "G97 S350 M03", "desc": "Постоянные обороты."}, {"line": "G00 X22 Z3", "desc": "Подвод перед началом резьбы."}, {"line": "G76 P020060 Q100 R0.05", "desc": "Параметры чистовых проходов, фаски выхода и угла профиля."}, {"line": "G76 X18.2 Z-25 P900 Q250 F1.5", "desc": "Конечный диаметр, конец резьбы, высота профиля, глубина первого прохода и шаг 1,5 мм."}, {"line": "G00 X80 Z80", "desc": "Отвод."}, {"line": "M05", "desc": "Остановка шпинделя."}, {"line": "M30", "desc": "Конец программы."}],
+    warning: "Числа демонстрационные, не готовая резьба. X, P и Q рассчитываются по стандарту резьбы, заготовке, пластине и стойке. Проверить заход, сбег, припуск, направление и синхронизацию шпинделя."
   }
 ];
 
@@ -672,5 +742,199 @@ export const controllersDB = [
     syntax: 'BLK FORM 0.1 Z X+0 Y+0 Z-40 / BLK FORM 0.2 X+100 Y+100 Z+0; TOOL CALL 5 Z S2500; L X+10 Y+10 R0 F500 M3; CYCL DEF 200 DRILLING Q200=2 Q201=-20 Q206=250 Q202=5 Q203=+0 Q204=10; CYCL DEF 7.0 NULLPUNKT; PLANE SPATIAL SPA+0 SPB+0 SPC+0 TURN FMAX; M128; в ISO: G30/G31 — BLK FORM, G200 — цикл сверления, G54 X/Y/Z — смещение нуля, M99/G79 — вызов цикла.',
     differences: 'В DIN/ISO номера многих G-кодов не совпадают с Fanuc: G10/G11 — полярная прямая, G24 — фаска, G25 — скругление угла, G28 — зеркало, G30/G31 — заготовка BLK FORM, G43/G44 — удлинение/укорочение траектории, G70/G71 — дюймы/мм, G72 — масштаб, G73 — поворот, G80 — наклон рабочей плоскости, G98/G99 — метка/определение инструмента. Сверлильные циклы задаются G200–G209/G240, вызов — M99 или G79 (в Klartext — M89/M99). TOOL CALL задаёт ось шпинделя (G17/G18/G19); длина и радиус берутся из таблицы инструментов. Ошибки TNC 640/620/320/TNC7 имеют числовые коды вида 230-0005, 160-00C5.',
     warning: 'Не переноси программу Fanuc в Heidenhain ISO без проверки каждого G- и M-кода: M98/M99, G28–G31, G43/G44, G70–G73, G80, G98/G99 означают другое. Проверяй по руководству конкретной модели TNC и версии ПО.'
+  }
+];
+
+// === Cutting tools: turning tools and milling cutters (English glossary) ===
+export const toolingData = [
+  {
+    group: 'Turning Tools',
+    groupRu: 'Резцы',
+    items: [
+      { name: 'Right-hand turning tool (RH)', desc: 'Feeds toward the headstock along Z. The cutting edge sits on the left side of the shank as seen by the operator. The standard tool for longitudinal turning.' },
+      { name: 'Left-hand turning tool (LH)', desc: 'Mirror image of the RH tool; feeds toward the tailstock. Used with reverse spindle rotation or in special setups.' },
+      { name: 'Neutral (straight) tool', desc: 'The cutting edge is square to the shank. Used for plunge cutting, grooving and form work rather than longitudinal feed.' },
+      { name: 'Solid HSS tool bit', desc: 'One piece of high-speed steel ground to shape. Tough, inexpensive and easy to sharpen; suits soft materials and custom profiles.' },
+      { name: 'Brazed-tip tool (carbide-tipped)', desc: 'A carbide tip brazed onto a steel shank. More heat resistant than HSS, but the tip must be reground when worn.' },
+      { name: 'Indexable insert tool', desc: 'A replaceable carbide insert clamped in a holder. Turn or replace the insert instead of grinding; the standard for CNC lathes.' },
+      { name: 'Roughing turning tool', desc: 'Strong edge and a chip breaker for heavy depth of cut and high feed. Leaves a coarse surface.' },
+      { name: 'Finishing turning tool', desc: 'Small nose radius and a sharp edge for light cuts, low feed and a good surface finish.' },
+      { name: 'Facing tool', desc: 'Fed radially along X to machine the end face of the part.' },
+      { name: 'Parting-off (cut-off) tool', desc: 'Narrow blade fed in X to cut the finished part from the bar; also used for deep grooves.' },
+      { name: 'Grooving tool (external / internal)', desc: 'Insert ground to the groove width. Plunges into the work to cut relief, undercut or snap-ring grooves.' },
+      { name: 'Threading tool', desc: 'Ground to a 60° metric or 55° Whitworth profile. Used with G32, G92 or G76 threading cycles.' },
+      { name: 'Boring bar (internal turning tool)', desc: 'Turns the inside of a hole. The bar diameter must clear the bore, and long overhangs cause chatter.' },
+      { name: 'Form tool', desc: 'Ground to the finished profile and plunged into the work, producing the shape in one pass.' },
+      { name: 'Round-nose (radius) tool', desc: 'Large nose radius for profiling and smooth finishing. Too large a radius on a slender part causes deflection.' },
+      { name: 'Wiper insert', desc: 'A flat wiper edge on the nose that improves surface finish at higher feed rates.' }
+    ]
+  },
+  {
+    group: 'Insert & Holder Markings',
+    groupRu: 'Маркировка пластин и державок',
+    items: [
+      { name: 'ISO insert code layout (e.g. CNMG 120408)', desc: 'C = 80° rhombic shape; N = 0° clearance; M = tolerance class; G = hole with chip breaker; 12 = size code (inscribed circle 12.7 mm = 1/2 in); 04 = 4.76 mm thickness; 08 = 0.8 mm corner radius.' },
+      { name: 'Insert shape letters', desc: 'C = 80° rhombic, D = 55° rhombic, S = square, T = triangle, V = 35° rhombic, W = trigon, R = round. The shape decides edge strength versus number of usable corners.' },
+      { name: 'Clearance letters (N C P D)', desc: 'N = 0°, C = 7°, P = 11°, D = 15°. A smaller clearance gives a stronger edge; a larger one suits boring bars and profiling.' },
+      { name: 'Threading insert (16ER / 16IR)', desc: '16 = 16 mm edge length, E = external or I = internal, R = right-hand. The letters before the pitch mark the thread standard: A = metric 60°, N = UN 60°, W = Whitworth 55°; AG is a universal partial profile. Check the maker catalogue for the exact code.' },
+      { name: 'Nose (corner) radius choice', desc: 'Small radius 0.2–0.4 mm for finishing and thin parts; large radius 0.8–1.2 mm for roughing and a stronger edge, but it raises cutting forces and can cause chatter.' }
+    ]
+  },
+  {
+    group: 'Milling Cutters',
+    groupRu: 'Фрезы',
+    items: [
+      { name: 'End mill (square corner)', desc: 'Flat bottom with helical flutes; cuts on the side and the bottom. Used for slots, pockets and profiling.' },
+      { name: 'Corner radius end mill', desc: 'An end mill with a small corner radius that reduces edge chipping. Used for general contouring and die work.' },
+      { name: 'Ball nose end mill', desc: 'Hemispherical tip. Used for 3D surfaces, mold finishing and radius milling.' },
+      { name: 'Roughing end mill (hogger)', desc: 'Serrated (corn-cob) edge that breaks chips into small pieces for heavy stock removal.' },
+      { name: 'Slot drill (2-flute end mill)', desc: 'Center cutting, so it can plunge and cut a keyway or slot like a drill.' },
+      { name: 'Chamfer mill (countersink)', desc: 'Angled tip for chamfers, countersinks and deburring.' },
+      { name: 'T-slot cutter', desc: 'Cuts a T-shaped slot after a straight slot has been milled.' },
+      { name: 'Dovetail cutter', desc: 'Angled flutes that cut dovetail slots and guides.' },
+      { name: 'Woodruff keyseat cutter', desc: 'Semicircular cutter for Woodruff keyways in shafts.' },
+      { name: 'Thread mill', desc: 'Small diameter, multi-tooth cutter used with helical interpolation for internal or external threads.' },
+      { name: 'Fly cutter', desc: 'A single-point tool in a balanced arbor. Covers a wide face with a light cut; cheap but slow.' },
+      { name: 'Carbide burr (rotary file)', desc: 'Many small flutes for deburring, blending and finishing, especially on cast iron and weld seams.' },
+      { name: 'Face mill / shell mill', desc: 'Large arbor-mounted cutter with replaceable inserts for flat faces and shoulders.' },
+      { name: 'Slab mill (plain milling cutter)', desc: 'Wide cylinder with straight or helical teeth for flat surfaces on a horizontal mill.' },
+      { name: 'Side and face cutter', desc: 'Teeth on the periphery and both sides. Used for slots, shoulders and straddle milling.' },
+      { name: 'Slitting saw', desc: 'Thin saw blade for deep, narrow slots and parting off.' },
+      { name: 'Angular milling cutter', desc: 'Single or double-angle teeth for V-grooves, dovetails and chamfers.' },
+      { name: 'Convex / concave (radius) cutter', desc: 'Form cutters that produce a rounded edge or a rounded groove.' },
+      { name: 'Gear hob', desc: 'Generates gear teeth and splines by rolling the workpiece and the cutter in timed rotation.' }
+    ]
+  },
+  {
+    group: 'Tool Materials, Coatings & Terms',
+    groupRu: 'Материалы, покрытия и термины',
+    items: [
+      { name: 'HSS (high-speed steel)', desc: 'Tough, shock resistant and cheap. Good for drills, taps and custom tools at low cutting speeds.' },
+      { name: 'HSS-E (cobalt steel)', desc: 'HSS with 5–8% cobalt for better hot hardness. Used for harder materials and stainless steel.' },
+      { name: 'Solid carbide', desc: 'Tungsten carbide in a cobalt binder. Very hard and wear resistant; the standard for CNC end mills and inserts.' },
+      { name: 'Insert grades P / M / K / N / S / H', desc: 'P = steel, M = stainless, K = cast iron, N = non-ferrous, S = superalloys and titanium, H = hardened steel. The grade letter marks the recommended workpiece group.' },
+      { name: 'Cermet', desc: 'Ceramic-metal composite for very smooth finishing of steels and cast irons at high speed.' },
+      { name: 'CBN (cubic boron nitride)', desc: 'Second hardest material; for hardened steel, powder metallurgy and superalloys.' },
+      { name: 'PCD (polycrystalline diamond)', desc: 'Diamond compact for aluminum, composites, plastics and other abrasive non-ferrous materials.' },
+      { name: 'TiN / TiCN coatings', desc: 'TiN (gold) is a general-purpose coating; TiCN is harder and wears better on steel and stainless steel.' },
+      { name: 'TiAlN / AlTiN / AlCrN coatings', desc: 'Heat resistant coatings for high cutting speeds and dry machining of steel, hardened steel and superalloys.' },
+      { name: 'DLC coating', desc: 'Diamond-like carbon with low friction and no aluminum pickup; used for aluminum and non-ferrous parts.' },
+      { name: 'Climb (down) milling vs conventional (up) milling', desc: 'Climb milling cuts thick-to-thin chips with the feed, giving a better finish but requiring no backlash. Conventional milling cuts thin-to-thick chips and is safer on worn machines.' },
+      { name: 'Helix angle and flute count', desc: 'High helix (40–45°) for aluminum chip clearance; standard 30° for steel. Fewer flutes mean more chip room, more flutes mean a smoother feed and a stronger core.' }
+    ]
+  }
+];
+
+// Русские названия и описания для раздела «Инструмент».
+const TOOL_RU = {
+  'Right-hand turning tool (RH)': ['Резец правый', 'Подаётся к передней бабке по оси Z; режущая кромка слева от державки со стороны оператора. Основной резец для продольного точения.'],
+  'Left-hand turning tool (LH)': ['Резец левый', 'Зеркальный к правому, подаётся к задней бабке. Применяют при обратном вращении шпинделя или в особых схемах.'],
+  'Neutral (straight) tool': ['Нейтральный (прямой) резец', 'Режущая кромка перпендикулярна державке. Для врезания, канавок и фасонных работ, а не продольной подачи.'],
+  'Solid HSS tool bit': ['Цельный быстрорежущий резец (HSS)', 'Одна цельная заготовка из быстрорежущей стали, заточенная по профилю. Прочная, недорогая и легко затачивается; для мягких материалов и нестандартных профилей.'],
+  'Brazed-tip tool (carbide-tipped)': ['Резец с паяной пластиной', 'Твёрдосплавная пластина припаяна к стальному держателю. Жаростойкость выше, чем у HSS, но при износе требует переточки.'],
+  'Indexable insert tool': ['Резец со сменной пластиной', 'Сменная твёрдосплавная пластина закреплена в державке. Пластину поворачивают или меняют вместо заточки; стандарт для токарных станков с ЧПУ.'],
+  'Roughing turning tool': ['Черновой резец', 'Прочная кромка и стружколом для большой глубины резания и подачи. Оставляет грубую поверхность.'],
+  'Finishing turning tool': ['Чистовой резец', 'Малый радиус при вершине и острая кромка для малых глубин, низкой подачи и гладкой поверхности.'],
+  'Facing tool': ['Подрезной (торцевой) резец', 'Подаётся радиально по оси X для обработки торца детали.'],
+  'Parting-off (cut-off) tool': ['Отрезной резец', 'Узкая режущая часть (полотно), подаётся по X и отрезает готовую деталь от прутка; также используется для глубоких канавок.'],
+  'Grooving tool (external / internal)': ['Канавочный резец (наружный / внутренний)', 'Пластина заточена по ширине канавки. Врезается в материал для канавок под выход инструмента и поднутрений, а также под стопорные кольца.'],
+  'Threading tool': ['Резьбовой резец', 'Заточен под профиль 60° (метрическая) или 55° (Витворта). Работает с циклами резьбы G32, G92, G76.'],
+  'Boring bar (internal turning tool)': ['Расточной резец (борштанга)', 'Обрабатывает внутреннюю поверхность отверстия. Диаметр борштанги должен проходить в отверстие, а длинный вылет вызывает вибрацию.'],
+  'Form tool': ['Фасонный резец', 'Заточен по готовому профилю и врезается в деталь, формируя профиль за один проход.'],
+  'Round-nose (radius) tool': ['Радиусный резец', 'Большой радиус при вершине для профилирования и чистовой обработки. Слишком большой радиус на тонкой детали даёт отжатие.'],
+  'Wiper insert': ['Пластина с вайпер-геометрией', 'Плоская вайпер-кромка на вершине улучшает шероховатость поверхности на повышенных подачах.'],
+
+  'ISO insert code layout (e.g. CNMG 120408)': ['Расшифровка обозначения пластины (CNMG 120408)', 'C = ромб 80°; N = задний угол 0°; M = класс допуска; G = отверстие со стружколомом; 12 = код размера (вписанная окружность 12,7 мм = 1/2″); 04 = толщина 4,76 мм; 08 = радиус при вершине 0,8 мм.'],
+  'Insert shape letters': ['Буквы формы пластины', 'C = ромб 80°, D = ромб 55°, S = квадрат, T = треугольник, V = ромб 35°, W = тригон, R = круг. Форма определяет прочность кромки и число рабочих вершин.'],
+  'Clearance letters (N C P D)': ['Буквы заднего угла', 'N = 0°, C = 7°, P = 11°, D = 15°. Меньший угол даёт более прочную кромку; больший подходит для расточки и профилирования.'],
+  'Threading insert (16ER / 16IR)': ['Резьбовая пластина (16ER / 16IR)', '16 = длина кромки 16 мм, E = для наружной или I = для внутренней резьбы, R = праворежущая. Буквы перед шагом обозначают стандарт резьбы: A = метрическая 60°, N = UN 60°, W = Витворта 55°; AG — универсальный неполный профиль. Точный код смотри в каталоге производителя.'],
+  'Nose (corner) radius choice': ['Выбор радиуса при вершине', 'Малый радиус 0,2–0,4 мм для чистовой обработки и тонких деталей; большой 0,8–1,2 мм для черновой обработки и более прочной кромки, но он увеличивает силы резания и может вызвать вибрацию.'],
+
+  'End mill (square corner)': ['Концевая фреза с прямым торцом', 'Плоский торец и винтовые канавки; режет боком и торцом. Для пазов, карманов и обработки контура.'],
+  'Corner radius end mill': ['Концевая фреза с радиусом', 'Концевая фреза с малым радиусом угла, который снижает выкрашивание кромки. Для общего контурного фрезерования и пресс-форм.'],
+  'Ball nose end mill': ['Шаровая (сферическая) фреза', 'Полусферический торец. Для 3D-поверхностей, чистовой обработки пресс-форм и радиусных переходов.'],
+  'Roughing end mill (hogger)': ['Черновая (обдирочная) фреза', 'Зубчатая кромка дробит стружку на мелкие части для интенсивного снятия материала.'],
+  'Slot drill (2-flute end mill)': ['Двузубая концевая (пазовая) фреза', 'Имеет центральный зуб, поэтому может врезаться и выбирать паз или канавку как сверло.'],
+  'Chamfer mill (countersink)': ['Фаскосниматель (зенковка)', 'Угловая вершина для снятия фасок, зенкования и удаления заусенцев.'],
+  'T-slot cutter': ['Т-образная фреза', 'Выбирает Т-образный паз после того, как прорезан прямой паз.'],
+  'Dovetail cutter': ['Фреза «ласточкин хвост»', 'Угловые зубья для пазов и направляющих типа ласточкина хвоста.'],
+  'Woodruff keyseat cutter': ['Шпоночная фреза для сегментных шпонок (Woodruff)', 'Полукруглая фреза для шпоночных пазов под сегментную шпонку Woodruff на валах.'],
+  'Thread mill': ['Резьбовая фреза', 'Многозубая фреза малого диаметра для внутренней и наружной резьбы винтовой интерполяцией.'],
+  'Fly cutter': ['Летучая фреза', 'Один резец в сбалансированной оправке. Обрабатывает широкую поверхность за лёгкий проход; дёшево, но медленно.'],
+  'Carbide burr (rotary file)': ['Твёрдосплавная борфреза (шарошка)', 'Множество мелких зубьев для снятия заусенцев, сглаживания переходов и отделки, особенно при обработке чугуна и сварных швов.'],
+  'Face mill / shell mill': ['Торцевая (насадная) фреза', 'Крупный насадной инструмент со сменными пластинами для плоскостей и уступов.'],
+  'Slab mill (plain milling cutter)': ['Цилиндрическая насадная фреза', 'Широкий цилиндр с прямыми или винтовыми зубьями для плоскостей на горизонтальном станке.'],
+  'Side and face cutter': ['Трёхсторонняя фреза', 'Зубья по периферии и с обеих сторон. Для пазов, уступов и фрезерования двух поверхностей за один проход.'],
+  'Slitting saw': ['Отрезная дисковая фреза', 'Тонкий диск для глубоких узких пазов и отрезки.'],
+  'Angular milling cutter': ['Угловая фреза', 'Одно- или двуугловая фреза для V-пазов, ласточкина хвоста и фасок.'],
+  'Convex / concave (radius) cutter': ['Выпуклая/вогнутая (радиусная) фреза', 'Фасонная фреза для скругления кромки или выборки радиусной канавки.'],
+  'Gear hob': ['Червячная фреза для зубчатых колёс', 'Нарезает зубья и шлицы методом обката при синхронном вращении детали и фрезы.'],
+
+  'HSS (high-speed steel)': ['Быстрорежущая сталь (HSS)', 'Вязкая, ударостойкая и недорогая. Для свёрл, метчиков и нестандартного инструмента на малых скоростях резания.'],
+  'HSS-E (cobalt steel)': ['Быстрорежущая сталь с кобальтом', 'HSS с 5–8 % кобальта для лучшей теплостойкости. Для более твёрдых материалов и нержавеющей стали.'],
+  'Solid carbide': ['Твёрдый сплав (монолитный)', 'Карбид вольфрама в кобальтовой связке. Очень твёрдый и износостойкий; стандарт для концевых фрез и пластин к станкам с ЧПУ.'],
+  'Insert grades P / M / K / N / S / H': ['Группы пластин P / M / K / N / S / H', 'P = сталь, M = нержавеющая сталь, K = чугун, N = цветные металлы, S = жаропрочные сплавы и титан, H = закалённая сталь. Буква указывает рекомендуемую группу материалов.'],
+  'Cermet': ['Кермет', 'Керамико-металлический композит для очень чистовой обработки сталей и чугунов на высокой скорости.'],
+  'CBN (cubic boron nitride)': ['Кубический нитрид бора (CBN)', 'Второй по твёрдости материал; для закалённой стали, порошковой металлургии и жаропрочных сплавов.'],
+  'PCD (polycrystalline diamond)': ['Поликристаллический алмаз (PCD)', 'Алмазный композит для алюминия, композитов, пластмасс и других абразивных цветных материалов.'],
+  'TiN / TiCN coatings': ['Покрытия TiN и TiCN', 'TiN (золотистого цвета) — универсальное покрытие; TiCN твёрже и износостойчее на стали и нержавеющей стали.'],
+  'TiAlN / AlTiN / AlCrN coatings': ['Покрытия TiAlN / AlTiN / AlCrN', 'Жаростойкие покрытия для высоких скоростей резания и сухой обработки стали, закалённых сталей и жаропрочных сплавов.'],
+  'DLC coating': ['Покрытие DLC', 'Алмазоподобный углерод с низким трением и без налипания алюминия; для алюминия и цветных материалов.'],
+  'Climb (down) milling vs conventional (up) milling': ['Попутное и встречное фрезерование', 'Попутное (по подаче) режет стружку от толстой к тонкой, даёт лучшую шероховатость, но требует отсутствия люфта. Встречное режет от тонкой к толстой и безопаснее на изношенных станках.'],
+  'Helix angle and flute count': ['Угол подъёма и число зубьев', 'Большой угол подъёма (40–45°) улучшает отвод стружки при алюминии; стандарт 30° для стали. Меньше зубьев — больше места для стружки, больше зубьев — плавнее подача и прочнее сердцевина.']
+};
+
+toolingData.forEach((g) => g.items.forEach((i) => {
+  const t = TOOL_RU[i.name];
+  if (t) { i.ru = t[0]; i.descRu = t[1]; }
+}));
+
+// === Допуски и посадки (ISO 286): предельные отклонения, мм ===
+// Строка: [диапазон размеров, h7, h8, h9, h10, h11].
+const TOL_ROWS = [
+  ['До 3', '0/-0.010', '0/-0.014', '0/-0.025', '0/-0.040', '0/-0.060'],
+  ['3–6', '0/-0.012', '0/-0.018', '0/-0.030', '0/-0.048', '0/-0.075'],
+  ['6–10', '0/-0.015', '0/-0.022', '0/-0.036', '0/-0.058', '0/-0.090'],
+  ['10–18', '0/-0.018', '0/-0.027', '0/-0.043', '0/-0.070', '0/-0.110'],
+  ['18–30', '0/-0.021', '0/-0.033', '0/-0.052', '0/-0.084', '0/-0.130'],
+  ['30–50', '0/-0.025', '0/-0.039', '0/-0.062', '0/-0.100', '0/-0.160'],
+  ['50–80', '0/-0.030', '0/-0.046', '0/-0.074', '0/-0.120', '0/-0.190'],
+  ['80–120', '0/-0.035', '0/-0.054', '0/-0.087', '0/-0.140', '0/-0.220'],
+  ['120–180', '0/-0.040', '0/-0.063', '0/-0.100', '0/-0.160', '0/-0.250'],
+  ['180–250', '0/-0.046', '0/-0.072', '0/-0.115', '0/-0.185', '0/-0.290'],
+  ['250–315', '0/-0.052', '0/-0.081', '0/-0.130', '0/-0.210', '0/-0.320'],
+  ['315–400', '0/-0.057', '0/-0.089', '0/-0.140', '0/-0.230', '0/-0.360'],
+  ['400–500', '0/-0.063', '0/-0.097', '0/-0.155', '0/-0.250', '0/-0.400'],
+  ['500–630', '0/-0.070', '0/-0.110', '0/-0.175', '0/-0.280', '0/-0.440'],
+  ['630–800', '0/-0.080', '0/-0.125', '0/-0.200', '0/-0.320', '0/-0.500'],
+  ['800–1000', '0/-0.090', '0/-0.140', '0/-0.230', '0/-0.360', '0/-0.560'],
+  ['1000–1250', '0/-0.105', '0/-0.165', '0/-0.260', '0/-0.420', '0/-0.660'],
+  ['1250–1600', '0/-0.125', '0/-0.195', '0/-0.310', '0/-0.500', '0/-0.780'],
+  ['1600–2000', '0/-0.150', '0/-0.230', '0/-0.370', '0/-0.600', '0/-0.920'],
+  ['2000–2500', '0/-0.175', '0/-0.280', '0/-0.440', '0/-0.700', '0/-1.100'],
+  ['2500–3150', '0/-0.210', '0/-0.330', '0/-0.540', '0/-0.860', '0/-1.350']
+];
+
+// Отверстия H получаются зеркально: нижнее отклонение EI = 0, верхнее ES = |ei вала|.
+const holeRows = TOL_ROWS.map(([range, ...values]) => [range, ...values.map((v) => {
+  const parts = v.split('/');
+  if (parts.length !== 2 || parts[1].charAt(0) !== '-') throw new Error('Некорректное значение допуска: ' + v);
+  return '+' + parts[1].slice(1) + '/0';
+})]);
+
+export const toleranceData = [
+  {
+    key: 'shaft',
+    title: 'Система вала: h7–h11',
+    note: 'Вал h: верхнее отклонение es = 0. Значения в мм: верхнее / нижнее отклонение (es / ei). Диапазоны: свыше нижнего, до верхнего включительно.',
+    columns: ['h7', 'h8', 'h9', 'h10', 'h11'],
+    rows: TOL_ROWS
+  },
+  {
+    key: 'hole',
+    title: 'Система отверстия: H7–H11',
+    note: 'Отверстие H: нижнее отклонение EI = 0. Значения в мм: верхнее / нижнее отклонение (ES / EI). Диапазоны: свыше нижнего, до верхнего включительно.',
+    columns: ['H7', 'H8', 'H9', 'H10', 'H11'],
+    rows: holeRows
   }
 ];

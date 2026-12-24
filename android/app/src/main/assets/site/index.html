@@ -1,7 +1,14 @@
 <!doctype html>
-<html lang="ru" data-theme="dark" data-layout="mobile">
+<html lang="ru" data-theme="dark" data-layout="mobile" data-festive="off">
 <head>
   <meta charset="utf-8">
+  <script>
+    // Новогодняя тема до первой отрисовки, чтобы не было скачка макета.
+    try {
+      var festive = localStorage.getItem('cnc-book-festive');
+      document.documentElement.dataset.festive = (festive === '1' || (festive === null && new Date().getMonth() === 11)) ? 'on' : 'off';
+    } catch (e) { document.documentElement.dataset.festive = 'off'; }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>CNC-BOOK — Справочник программиста ЧПУ</title>
   <meta name="description" content="Карманный справочник по программированию станков с ЧПУ: команды, циклы, примеры управляющих программ, инженерные расчёты, база ошибок и стойки.">
@@ -12,11 +19,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <canvas id="snow" class="snow" aria-hidden="true"></canvas>
   <a class="skip-link" href="#main">К содержанию</a>
+
+  <div id="garlandLayer" class="garland-layer" aria-hidden="true">
+    <svg id="garland" class="garland" focusable="false"></svg>
+  </div>
 
   <header class="topbar">
     <div class="brand">
@@ -27,7 +39,8 @@
       </div>
     </div>
     <div class="top-actions">
-      <button id="themeBtn" class="btn ghost" type="button" aria-label="Включить светлую тему">Светлая тема</button>
+      <button id="festiveBtn" class="btn ghost" type="button" aria-pressed="false" aria-label="Новогодняя тема" title="Новогодняя тема">🎄</button>
+      <button id="themeBtn" class="btn ghost" type="button">Светлая тема</button>
       <button id="installBtn" class="btn primary" type="button">На экран +</button>
     </div>
   </header>
@@ -58,6 +71,8 @@
     <button class="tab" type="button" data-section="params" aria-pressed="false">Параметры</button>
     <button class="tab" type="button" data-section="examples" aria-pressed="false">Примеры УП</button>
     <button class="tab" type="button" data-section="turning" aria-pressed="false">Токарная</button>
+    <button class="tab" type="button" data-section="tooling" aria-pressed="false">Инструмент</button>
+    <button class="tab" type="button" data-section="tolerances" aria-pressed="false">Допуски</button>
     <button class="tab" type="button" data-section="calculators" aria-pressed="false">Калькуляторы</button>
     <button class="tab" type="button" data-section="errors" aria-pressed="false">Ошибки</button>
     <button class="tab" type="button" data-section="controllers" aria-pressed="false">Стойки</button>
@@ -127,7 +142,7 @@
     <section id="paramsView" class="view hide" aria-labelledby="paramsTitle">
       <h2 id="paramsTitle">Буквенные адреса и параметры</h2>
       <p class="hint">Основные адреса. Смысл зависит от стойки и команды, в которой адрес используется.</p>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Таблица: буквенные адреса и параметры">
         <table>
           <thead>
             <tr>
@@ -156,11 +171,25 @@
       <div id="turningCards" class="stack"></div>
     </section>
 
+    <!-- Режущий инструмент -->
+    <section id="toolingView" class="view hide" aria-labelledby="toolingTitle">
+      <h2 id="toolingTitle">Режущий инструмент</h2>
+      <p class="hint">Резцы и фрезы: английские названия, назначение, маркировка пластин. Схемы показывают форму инструмента и угол резания.</p>
+      <div id="toolingCards" class="stack"></div>
+    </section>
+
+    <!-- Допуски и посадки -->
+    <section id="tolerancesView" class="view hide" aria-labelledby="tolerancesTitle">
+      <h2 id="tolerancesTitle">Допуски и посадки</h2>
+      <p class="hint">Предельные отклонения валов h7–h11 и отверстий H7–H11 по ISO 286. Значения в мм: верхнее / нижнее отклонение.</p>
+      <div id="toleranceCards" class="stack"></div>
+    </section>
+
     <!-- Калькуляторы -->
     <section id="calculatorsView" class="view hide" aria-labelledby="calcTitle">
       <h2 id="calcTitle">Инженерные расчёты</h2>
       <p class="hint">Учебные формулы для оценки режимов резания. Дробную часть вводи через запятую или точку. Значения в полях — примеры.</p>
-      <div id="calcContainer" class="calc-grid"></div>
+      <div id="calcContainer" class="calc-groups"></div>
     </section>
 
     <!-- Ошибки -->
@@ -214,10 +243,6 @@
     <p><strong>CNC-BOOK</strong> · Карманный справочник</p>
     <p>Коды и циклы могут отличаться по версии стойки, опциям и настройкам изготовителя станка.</p>
     <p>Данные в сборке — учебная демонстрационная подборка. Перед запуском программы на реальном станке сверяй синтаксис с руководством оператора и выполняй симуляцию.</p>
-    <p class="footer-meta">
-      <span>Версия сборки: <strong id="appVersion">—</strong></span>
-      <button id="updateBtn" class="btn small ghost" type="button">Проверить обновления</button>
-    </p>
   </footer>
 
   <noscript>

@@ -1,6 +1,6 @@
 {
   "name": "cnc-book-desktop",
-  "version": "2.0.11",
+  "version": "2.0.12",
   "description": "CNC-BOOK V2.0 BETA desktop application",
   "main": "main.cjs",
   "private": true,
