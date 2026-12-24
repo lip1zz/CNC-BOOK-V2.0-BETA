@@ -1,6 +1,6 @@
 // CNC-BOOK — Service Worker.
 // При изменении файлов увеличивай версию CACHE_NAME.
-const CACHE_NAME = 'cnc-book-v9';
+const CACHE_NAME = 'cnc-book-v10';
 const ASSETS = [
   './',
   './index.html',
