@@ -13,6 +13,7 @@ const markerFile = () => path.join(updatedSiteDir(), '.complete');
 
 let win = null;
 let updateBusy = null;
+let updateUpgradedToExplicit = false;
 
 function readMarker() {
   try {
@@ -85,17 +86,25 @@ function messageBox(options) {
 }
 
 function checkForUpdates(options = {}) {
-  if (updateBusy) return updateBusy;
-  updateBusy = doCheckForUpdates(options).finally(() => { updateBusy = null; });
+  const silent = options.silent === true;
+  if (updateBusy) {
+    // Пользователь нажал «Проверить обновления», пока идёт тихая проверка:
+    // показываем результат этой проверки, а не глотаем его.
+    if (!silent) updateUpgradedToExplicit = true;
+    return updateBusy;
+  }
+  updateUpgradedToExplicit = false;
+  updateBusy = doCheckForUpdates(silent).finally(() => { updateBusy = null; });
   return updateBusy;
 }
 
-async function doCheckForUpdates({ silent = false } = {}) {
+async function doCheckForUpdates(silent = false) {
+  const isSilent = () => silent && !updateUpgradedToExplicit;
   let remote;
   try {
     remote = await updater.fetchManifest(UPDATE_BASE);
   } catch (err) {
-    if (!silent) {
+    if (!isSilent()) {
       await messageBox({
         type: 'warning',
         title: 'Проверка обновлений',
@@ -108,7 +117,7 @@ async function doCheckForUpdates({ silent = false } = {}) {
 
   const local = readInstalledVersion();
   if (updater.compareVersions(remote.version, local) <= 0) {
-    if (!silent) {
+    if (!isSilent()) {
       await messageBox({ type: 'info', title: 'Проверка обновлений', message: 'Установлена последняя версия', detail: 'Версия ' + local + '.' });
     }
     return;

@@ -603,21 +603,19 @@ function renderTolerances() {
   const q = tidy(search.value);
   const groups = toleranceData.map((t) => ({
     ...t,
-    rows: t.rows.filter((row) => !q || tidy(row.join(' ')).includes(q) || norm(t.title).includes(q))
-  }));
+    rows: t.rows.filter((row) => !q || tidy(row.join(' ')).includes(q) || norm(t.title).includes(q) || t.columns.some((c) => tidy(c).includes(q)))
+  })).filter((t) => t.rows.length);
 
-  if (!groups.some((g) => g.rows.length)) {
+  if (!groups.length) {
     toleranceCards.innerHTML = '<p class="empty">Ничего не найдено. Измени запрос.</p>';
     return;
   }
 
   toleranceCards.innerHTML = groups.map((t) => {
-    const body = t.rows.length
-      ? t.rows.map(([range, ...values]) => `<tr>
+    const body = t.rows.map(([range, ...values]) => `<tr>
           <td class="tol-range">${esc(range)}</td>
           ${values.map((v) => `<td class="tol-value">${esc(String(v).replace('/', ' / '))}</td>`).join('')}
-        </tr>`).join('')
-      : `<tr><td colspan="${t.columns.length + 1}" class="empty">Ничего не найдено. Измени запрос.</td></tr>`;
+        </tr>`).join('');
     return `<section class="tol-group" aria-label="${esc(t.title)}">
       <h3>${esc(t.title)}</h3>
       <p class="hint">${esc(t.note)}</p>
