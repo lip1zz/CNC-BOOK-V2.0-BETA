@@ -2,7 +2,11 @@
 import { toleranceData } from './data.js';
 
 const PI = Math.PI;
-const fmt = (n, digits = 0) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+const fmt = (n, digits = 0) => {
+  const value = Number(n);
+  // Отрицательный ноль не должен печататься как «-0».
+  return (value === 0 ? 0 : value).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+};
 const plural = (n, forms) => {
   const n10 = Math.abs(n) % 10;
   const n100 = Math.abs(n) % 100;
@@ -103,7 +107,11 @@ export const CALCS = [
       { id: 'z', label: 'Число зубьев (z)', placeholder: '4' },
       { id: 'n', label: 'Обороты (n), об/мин', placeholder: '3000' }
     ],
-    validate: (v) => (isPositive(v, 'vf', 'z', 'n') ? true : 'Подача, число зубьев и обороты должны быть больше нуля.'),
+    validate: (v) => {
+      if (!isPositive(v, 'vf', 'z', 'n')) return 'Подача, число зубьев и обороты должны быть больше нуля.';
+      if (!Number.isInteger(v.z)) return 'Число зубьев должно быть целым.';
+      return true;
+    },
     compute: (v) => v.vf / (v.z * v.n),
     format: (n) => `${fmt(n, 4)} мм/зуб`
   },
@@ -212,7 +220,10 @@ export const CALCS = [
       return true;
     },
     compute: (v) => {
-      const count = Math.ceil((v.d0 - v.d1) / (2 * v.ap));
+      const ratio = (v.d0 - v.d1) / (2 * v.ap);
+      // Небольшой допуск компенсирует погрешность плавающей точки: ровно целое
+      // число проходов (например, 50,2 → 50 при ap = 0,1) не должно давать лишний проход.
+      const count = Math.max(1, Math.ceil(ratio - 1e-9));
       return { count, perPass: (v.d0 - v.d1) / (2 * count) };
     },
     format: (r) => `${r.count} ${plural(r.count, ['проход', 'прохода', 'проходов'])} по ${fmt(r.perPass, 3)} мм`
