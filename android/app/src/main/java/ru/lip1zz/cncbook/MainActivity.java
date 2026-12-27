@@ -30,9 +30,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class MainActivity extends Activity {
     private static final String TAG = "CNC-BOOK";
-    // Тот же источник обновлений, что и у Windows-приложения.
-    private static final String UPDATE_BASE = "https://lip1zz.github.io/CNC-BOOK-V2.0-BETA/";
-    private static final String UPDATE_HOST = "lip1zz.github.io";
+    // Основной источник обновлений и резервные зеркала на случай недоступности GitHub Pages.
+    private static final String[] UPDATE_BASES = {
+        "https://lip1zz.github.io/CNC-BOOK-V2.0-BETA/",
+        "https://raw.githubusercontent.com/lip1zz/CNC-BOOK-V2.0-BETA/main/",
+        "https://cdn.jsdelivr.net/gh/lip1zz/CNC-BOOK-V2.0-BETA@main/"
+    };
+    private static final String[] UPDATE_HOSTS = {
+        "lip1zz.github.io", "raw.githubusercontent.com", "cdn.jsdelivr.net"
+    };
+    private static final long CHECK_INTERVAL_MS = 10 * 60 * 1000;
     private static final String PREFS = "cnc-book-update";
     private static final String KEY_VERSION = "site_version";
     private static final int MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -43,10 +50,12 @@ public class MainActivity extends Activity {
 
     // Защита от двух параллельных загрузок (двойной старт, пересоздание Activity).
     private static final AtomicBoolean DOWNLOADING = new AtomicBoolean(false);
+    private static final AtomicBoolean CHECKING = new AtomicBoolean(false);
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
     private ExecutorService executor;
+    private long lastCheckMs = 0;
 
     @Override
     public void onCreate(Bundle state) {
@@ -87,7 +96,12 @@ public class MainActivity extends Activity {
         });
 
         loadSite();
-        checkForUpdates();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (System.currentTimeMillis() - lastCheckMs > CHECK_INTERVAL_MS) checkForUpdates();
     }
 
     private File updateRoot() {
@@ -144,16 +158,27 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdates() {
+        lastCheckMs = System.currentTimeMillis();
+        if (!CHECKING.compareAndSet(false, true)) return;
         executor.execute(() -> {
             try {
-                JSONObject info = new JSONObject(fetchText(UPDATE_BASE + "version.json?ts=" + System.currentTimeMillis()));
+                JSONObject info = new JSONObject(fetchTextWithFallback("version.json?ts=" + System.currentTimeMillis()));
                 final String remote = info.optString("version", "");
                 if (compareVersions(remote, localVersion()) <= 0) return;
                 final String notes = info.optString("notes", "");
                 runOnUiThread(() -> askToUpdate(remote, notes));
             } catch (Exception e) {
-                // Нет сети или репозиторий недоступен: работаем со встроенной версией.
+                // Нет сети или все источники недоступны: работаем со встроенной версией.
                 Log.w(TAG, "Проверка обновлений не удалась: " + e);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(getApplicationContext(),
+                                "Не удалось проверить обновления. Проверьте подключение к интернету.",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } finally {
+                CHECKING.set(false);
             }
         });
     }
@@ -178,7 +203,7 @@ public class MainActivity extends Activity {
                 if (!tmp.mkdirs()) throw new Exception("Не удалось создать временную папку");
                 long ts = System.currentTimeMillis();
                 for (String name : SITE_FILES) {
-                    byte[] data = fetchBytes(UPDATE_BASE + name + "?ts=" + ts);
+                    byte[] data = fetchBytesWithFallback(name + "?ts=" + ts);
                     if (data.length == 0) throw new Exception("Пустой файл: " + name);
                     writeFile(new File(tmp, name), data);
                 }
@@ -222,6 +247,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static byte[] fetchBytesWithFallback(String path) throws Exception {
+        Exception last = null;
+        for (String base : UPDATE_BASES) {
+            try {
+                return fetchBytes(base + path);
+            } catch (Exception e) {
+                last = e;
+                Log.w(TAG, "Источник недоступен: " + base + " (" + e.getMessage() + ")");
+            }
+        }
+        throw last != null ? last : new Exception("Нет доступных источников обновлений");
+    }
+
+    private static String fetchTextWithFallback(String path) throws Exception {
+        return new String(fetchBytesWithFallback(path), "UTF-8");
+    }
+
     private static byte[] fetchBytes(String url) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(15000);
@@ -231,7 +273,14 @@ public class MainActivity extends Activity {
         try {
             int code = conn.getResponseCode();
             URL finalUrl = conn.getURL();
-            if (!"https".equals(finalUrl.getProtocol()) || !UPDATE_HOST.equals(finalUrl.getHost())) {
+            boolean allowedHost = false;
+            for (String host : UPDATE_HOSTS) {
+                if (host.equals(finalUrl.getHost())) {
+                    allowedHost = true;
+                    break;
+                }
+            }
+            if (!"https".equals(finalUrl.getProtocol()) || !allowedHost) {
                 throw new Exception("Недопустимый адрес: " + finalUrl);
             }
             if (code != 200) throw new Exception("HTTP " + code + ": " + url);
@@ -248,10 +297,6 @@ public class MainActivity extends Activity {
         } finally {
             conn.disconnect();
         }
-    }
-
-    private static String fetchText(String url) throws Exception {
-        return new String(fetchBytes(url), "UTF-8");
     }
 
     private static void writeFile(File file, byte[] data) throws Exception {
