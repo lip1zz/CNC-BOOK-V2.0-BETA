@@ -8,8 +8,8 @@ android {
         applicationId 'ru.lip1zz.cncbook'
         minSdk 23
         targetSdk 35
-        versionCode 35
-        versionName '2.0.16'
+        versionCode 36
+        versionName '2.0.17'
     }
 
     compileOptions {

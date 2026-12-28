@@ -841,12 +841,30 @@ function renderActive() {
   else if (currentSection === 'notes') renderNotes();
 }
 
+// Активная вкладка не должна оставаться за краем горизонтальной ленты:
+// прокручиваем только саму ленту вкладок, не трогая прокрутку страницы.
+function revealTab(tab) {
+  const bar = tab.parentElement;
+  if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+  const barRect = bar.getBoundingClientRect();
+  const tabRect = tab.getBoundingClientRect();
+  const pad = 12;
+  let target = bar.scrollLeft;
+  if (tabRect.left < barRect.left) target = bar.scrollLeft - (barRect.left - tabRect.left) - pad;
+  else if (tabRect.right > barRect.right) target = bar.scrollLeft + (tabRect.right - barRect.right) + pad;
+  else return;
+  const max = bar.scrollWidth - bar.clientWidth;
+  target = Math.max(0, Math.min(max, target));
+  if (bar.scrollTo) bar.scrollTo({ left: target, behavior: 'smooth' });
+  else bar.scrollLeft = target;
+}
 function switchSection(section) {
   currentSection = section;
   $$('.main-tabs .tab').forEach((t) => {
     const active = t.dataset.section === section;
     t.classList.toggle('active', active);
     t.setAttribute('aria-pressed', String(active));
+    if (active) revealTab(t);
   });
   SECTIONS.forEach((s) => {
     const el = document.getElementById(s + 'View');
@@ -861,6 +879,22 @@ function switchSection(section) {
 $$('.main-tabs .tab').forEach((btn) => {
   btn.addEventListener('click', () => switchSection(btn.dataset.section));
 });
+
+// Колесо мыши над горизонтальной лентой вкладок листает её в сторону
+// (на телефоне лента листается свайпом; полоса прокрутки скрыта).
+const tabsBar = $('.main-tabs');
+if (tabsBar) {
+  tabsBar.addEventListener('wheel', (event) => {
+    if (tabsBar.scrollWidth <= tabsBar.clientWidth) return;
+    const raw = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    if (!raw) return;
+    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? tabsBar.clientWidth : 1;
+    const max = tabsBar.scrollWidth - tabsBar.clientWidth;
+    const before = tabsBar.scrollLeft;
+    tabsBar.scrollLeft = Math.max(0, Math.min(max, before + raw * unit));
+    if (tabsBar.scrollLeft !== before) event.preventDefault();
+  }, { passive: false });
+}
 
 $$('[data-kind]').forEach((btn) => {
   btn.addEventListener('click', () => {
