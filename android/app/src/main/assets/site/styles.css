@@ -656,6 +656,102 @@ details.card[open] .chev {
   font-size: 0.74rem;
 }
 
+/* ===== Станки ===== */
+.machine-card .badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.machine-figure {
+  margin: 12px 0 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--accent);
+}
+
+.machine-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.machine-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.machine-svg {
+  display: block;
+  width: 100%;
+  min-width: 600px;
+  max-width: 780px;
+  height: auto;
+  margin: 0 auto;
+}
+
+.machine-svg .m-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.machine-svg .m-fill {
+  fill: currentColor;
+  opacity: 0.14;
+}
+
+.machine-svg .m-thin {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-dasharray: 4 3;
+  opacity: 0.85;
+}
+
+.machine-svg .m-accent {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.machine-svg .m-accent-fill {
+  fill: var(--warn);
+}
+
+.machine-svg .m-label {
+  fill: var(--text);
+  font: 12px var(--sans);
+}
+
+.machine-svg .m-muted {
+  fill: var(--muted);
+  font: 11px var(--sans);
+}
+
+.machine-caption {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.source-note {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 /* ===== Режущий инструмент (резцы и фрезы) ===== */
 .tool-group + .tool-group {
   margin-top: 22px;

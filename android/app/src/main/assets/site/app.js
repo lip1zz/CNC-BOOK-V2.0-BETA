@@ -1,5 +1,5 @@
 // CNC-BOOK — логика приложения
-import { D, params, programExamples, turningData, toolingData, toleranceData, errorsDB, controllersDB } from './data.js';
+import { D, params, programExamples, turningData, machinesData, toolingData, toleranceData, errorsDB, controllersDB } from './data.js';
 // Калькуляторы вынесены в calc.js и подгружаются отдельно: при сбое загрузки
 // остальной справочник продолжает работать, а вкладка покажет сообщение.
 let CALCS = [];
@@ -68,7 +68,7 @@ let cycleGroup = 'all';
 let currentSection = 'codes';
 const openCards = new Set();
 const KNOWN_CONTROLS = ['Fanuc', 'Siemens', 'Haas', 'Syntec', 'Mitsubishi', 'Heidenhain'];
-const SECTIONS = ['codes', 'params', 'examples', 'turning', 'tooling', 'tolerances', 'calculators', 'errors', 'controllers', 'notes'];
+const SECTIONS = ['codes', 'params', 'examples', 'turning', 'tooling', 'tolerances', 'calculators', 'errors', 'controllers', 'machines', 'notes'];
 const PLACEHOLDERS = {
   codes: 'Поиск: G71, M08, CYCLE81…',
   params: 'Поиск по адресу или назначению…',
@@ -78,6 +78,7 @@ const PLACEHOLDERS = {
   tolerances: 'Поиск по размеру или отклонению…',
   errors: 'Поиск по коду, причине или симптому…',
   controllers: 'Поиск по стойке…',
+  machines: 'Поиск по станкам…',
   notes: 'Поиск по правилам…'
 };
 
@@ -99,6 +100,7 @@ const toleranceCards = $('#toleranceCards');
 const calcContainer = $('#calcContainer');
 const errorsCards = $('#errorsCards');
 const controllersCards = $('#controllersCards');
+const machinesCards = $('#machinesCards');
 const notesView = $('#notesView');
 const notesEmpty = $('#notesEmpty');
 
@@ -816,6 +818,45 @@ function renderControllers() {
   }).join('');
 }
 
+// ===== Станки =====
+function renderMachines() {
+  const q = norm(search.value);
+  const list = machinesData.filter((m) => {
+    if (!q) return true;
+    const plain = String([m.description, m.scheme, m.operation, m.maintenance].join(' ')).replace(/<[^>]+>/g, ' ');
+    const hay = [
+      m.name, m.manufacturer, m.kind, m.control, (m.aliases || []).join(' '), (m.badges || []).join(' '),
+      (m.specs || []).map((row) => row.join(' ')).join(' '), plain, m.warning || '', m.source || ''
+    ];
+    return norm(hay.join(' ')).includes(q);
+  });
+
+  if (!list.length) {
+    machinesCards.innerHTML = '<p class="empty">Станки не найдены. Измени запрос.</p>';
+    return;
+  }
+
+  machinesCards.innerHTML = list.map((m) => `<article class="info-card machine-card" data-machine="${esc(m.id || '')}">
+      <h3>${esc(m.name)}</h3>
+      ${(m.badges || []).length ? `<p class="badge-row">${m.badges.map((b) => `<span class="badge">${esc(b)}</span>`).join(' ')}</p>` : ''}
+      ${m.description || ''}
+      ${m.scheme || ''}
+      ${(m.specs || []).length ? `<h4>Технические характеристики</h4>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Таблица: технические характеристики ${esc(m.name)}">
+        <table>
+          <thead>
+            <tr><th scope="col">Параметр</th><th scope="col">Значение</th></tr>
+          </thead>
+          <tbody>${m.specs.map((row) => `<tr><td>${esc(row[0])}</td><td>${esc(row[1])}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>` : ''}
+      ${m.operation || ''}
+      ${m.maintenance || ''}
+      ${m.warning ? `<p class="warn">⚠ ${esc(m.warning)}</p>` : ''}
+      ${m.source ? `<p class="source-note">Источник: ${esc(m.source)}</p>` : ''}
+    </article>`).join('');
+}
+
 // ===== Важно знать =====
 function renderNotes() {
   const q = norm(search.value);
@@ -838,6 +879,7 @@ function renderActive() {
   else if (currentSection === 'tolerances') renderTolerances();
   else if (currentSection === 'errors') renderErrors();
   else if (currentSection === 'controllers') renderControllers();
+  else if (currentSection === 'machines') renderMachines();
   else if (currentSection === 'notes') renderNotes();
 }
 
@@ -880,21 +922,27 @@ $$('.main-tabs .tab').forEach((btn) => {
   btn.addEventListener('click', () => switchSection(btn.dataset.section));
 });
 
-// Колесо мыши над горизонтальной лентой вкладок листает её в сторону
+// Колесо мыши над горизонтальной лентой (вкладки, схемы станков) листает её в сторону
 // (на телефоне лента листается свайпом; полоса прокрутки скрыта).
+function scrollHorizontallyByWheel(el, event) {
+  if (el.scrollWidth <= el.clientWidth) return;
+  const raw = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  if (!raw) return;
+  const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? el.clientWidth : 1;
+  const max = el.scrollWidth - el.clientWidth;
+  const before = el.scrollLeft;
+  el.scrollLeft = Math.max(0, Math.min(max, before + raw * unit));
+  if (el.scrollLeft !== before) event.preventDefault();
+}
+
 const tabsBar = $('.main-tabs');
 if (tabsBar) {
-  tabsBar.addEventListener('wheel', (event) => {
-    if (tabsBar.scrollWidth <= tabsBar.clientWidth) return;
-    const raw = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-    if (!raw) return;
-    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? tabsBar.clientWidth : 1;
-    const max = tabsBar.scrollWidth - tabsBar.clientWidth;
-    const before = tabsBar.scrollLeft;
-    tabsBar.scrollLeft = Math.max(0, Math.min(max, before + raw * unit));
-    if (tabsBar.scrollLeft !== before) event.preventDefault();
-  }, { passive: false });
+  tabsBar.addEventListener('wheel', (event) => scrollHorizontallyByWheel(tabsBar, event), { passive: false });
 }
+machinesCards.addEventListener('wheel', (event) => {
+  const box = event.target.closest('.machine-scroll');
+  if (box) scrollHorizontallyByWheel(box, event);
+}, { passive: false });
 
 $$('[data-kind]').forEach((btn) => {
   btn.addEventListener('click', () => {

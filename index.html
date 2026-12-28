@@ -76,6 +76,7 @@
     <button class="tab" type="button" data-section="calculators" aria-pressed="false">Калькуляторы</button>
     <button class="tab" type="button" data-section="errors" aria-pressed="false">Ошибки</button>
     <button class="tab" type="button" data-section="controllers" aria-pressed="false">Стойки</button>
+    <button class="tab" type="button" data-section="machines" aria-pressed="false">Станки</button>
     <button class="tab" type="button" data-section="notes" aria-pressed="false">Важно знать</button>
   </nav>
 
@@ -204,6 +205,13 @@
       <h2 id="controllersTitle">Справочник по стойкам ЧПУ</h2>
       <p class="hint">Особенности синтаксиса и различия между распространёнными стойками.</p>
       <div id="controllersCards" class="stack"></div>
+    </section>
+
+    <!-- Станки -->
+    <section id="machinesView" class="view hide" aria-labelledby="machinesTitle">
+      <h2 id="machinesTitle">Станки</h2>
+      <p class="hint">Описание конкретных моделей станков: устройство, схема работы, управление и эксплуатация. Данные — из официальной документации производителя.</p>
+      <div id="machinesCards" class="stack"></div>
     </section>
 
     <!-- Важно знать -->
