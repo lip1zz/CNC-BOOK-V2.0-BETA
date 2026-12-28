@@ -282,23 +282,16 @@ code {
 }
 
 /* ===== Вкладки ===== */
+/* Вкладки переносятся на следующую строку: при узком окне все разделы
+   остаются видимыми и доступными мышью (скрытая полоса прокрутки не давала
+   добраться до вкладок за пределами экрана). */
 .main-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   max-width: 1440px;
   margin: 12px auto 0;
   padding: 0 16px 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.main-tabs::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
 }
 
 .tab {

@@ -10,14 +10,21 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = (n, digits = 0) => Number(n).toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 // Поиск без учёта регистра и различий ё/е («жесткое» найдёт «жёсткое»).
 const norm = (v) => String(v ?? '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-// Запись вида «G54–G59» находится по любому номеру из диапазона (G55, G57…).
+// Запись вида «G54–G59» находится по любому номеру из диапазона (G55, G57…),
+// а короткая запись «G1»/«M8» — по канонической «G01»/«M08».
 function codeMatches(code, q) {
-  const c = String(code).toLowerCase();
-  if (c.includes(q)) return true;
-  const m = q.match(/^([gm])(\d+(?:\.\d+)?)$/);
+  const unifyDashes = (s) => String(s).toLowerCase().replace(/[–−—]/g, '-');
+  const c = unifyDashes(code);
+  const query = unifyDashes(q);
+  if (c.includes(query)) return true;
+  const m = query.match(/^([gm])(\d+(?:\.\d+)?)$/);
+  if (!m) return false;
+  const letter = m[1].toUpperCase();
+  const n = parseFloat(m[2]);
+  const exact = String(code).match(/^([GM])(\d+(?:\.\d+)?)$/);
+  if (exact && exact[1] === letter && parseFloat(exact[2]) === n) return true;
   const r = String(code).match(/^([GM])(\d+)\s*[–-]\s*(?:[GM])?(\d+)$/);
-  if (m && r && m[1].toUpperCase() === r[1]) {
-    const n = parseFloat(m[2]);
+  if (r && letter === r[1]) {
     return n >= parseInt(r[2], 10) && n <= parseInt(r[3], 10);
   }
   return false;
@@ -110,14 +117,17 @@ function getColumnCount() {
   return 1;
 }
 
-function syncOpen(container, prefix) {
-  for (const key of Array.from(openCards)) {
-    if (key.startsWith(prefix)) openCards.delete(key);
-  }
-  $$('details.card[open]', container).forEach((d) => {
-    if (d.dataset.key) openCards.add(d.dataset.key);
-  });
-}
+// Раскрытые карточки запоминаем по data-key через события toggle. Карточка,
+// временно скрытая поиском или фильтром, не должна «забываться»: иначе после
+// очистки запроса она бы закрылась.
+[cards, examplesCards, errorsCards, controllersCards].forEach((container) => {
+  container.addEventListener('toggle', (event) => {
+    const d = event.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.isConnected || !d.dataset.key) return;
+    if (d.open) openCards.add(d.dataset.key);
+    else openCards.delete(d.dataset.key);
+  }, true);
+});
 
 function matchesMachine(x) {
   const sel = machine.value;
@@ -175,7 +185,6 @@ function cardMarkup(x) {
 }
 
 function renderCodes() {
-  syncOpen(cards, 'code:');
   const q = norm(search.value);
   const isCycleView = kind === 'CYCLE';
   cyclePanel.classList.toggle('hide', !isCycleView);
@@ -227,7 +236,6 @@ function renderParams() {
 
 // ===== Примеры УП =====
 function renderExamples() {
-  syncOpen(examplesCards, 'ex:');
   const q = norm(search.value);
   const filtered = programExamples.filter((ex) => {
     if (!q) return true;
@@ -749,7 +757,6 @@ calcContainer.addEventListener('click', (event) => {
 
 // ===== Ошибки =====
 function renderErrors() {
-  syncOpen(errorsCards, 'err:');
   const q = norm(search.value);
   const list = errorsDB.filter((e) => {
     if (!q) return true;
@@ -781,7 +788,6 @@ function renderErrors() {
 
 // ===== Стойки =====
 function renderControllers() {
-  syncOpen(controllersCards, 'ctrl:');
   const q = norm(search.value);
   const list = controllersDB.filter((c) => {
     if (!q) return true;
